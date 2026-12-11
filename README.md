@@ -18,14 +18,15 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 | `button.<train>_horn` | Horn, through the LED/horn port the official app uses. |
 | `button.<train>_steam`, `_brake`, `_station_departure`, `_water_refill` | Built-in sounds. |
 | `select.<train>_light` | Front light colour, or off. Shows the last colour set. |
-| `sensor.<train>_battery` | Battery %, pushed by the train. |
+| `sensor.<train>_battery` | Battery %, pushed by the train. Readings taken while it's moving are ignored, because the voltage sags under load. Keeps the last reading while the train sleeps and across restarts. |
+| `binary_sensor.<train>_battery_low` | On when the hub raises its own low-voltage alert, or the battery is at 20 % or less. |
 | `sensor.<train>_measured_speed` | The speedometer's raw reading, once the hub offers a `SPEED` mode. |
 | `event.<train>_tile` | Fires once per coloured action tile the train drives over. The event type is the colour; `value` is the raw reading. |
 | `sensor.<train>_last_tile` | The last tile's colour. |
 | `binary_sensor.<train>_connectivity` | Whether Home Assistant is connected. |
 | `switch.<train>_home_assistant_control` | Off disconnects and stops reconnecting. |
 
-The controls are unavailable while the train isn't connected.
+The controls are unavailable while the train isn't connected. Add as many trains as you like: each is its own device.
 
 ## Colour tiles
 

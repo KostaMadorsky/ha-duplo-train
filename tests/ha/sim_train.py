@@ -59,9 +59,23 @@ async def main() -> None:
     assert train.speed_setpoint == 50 and train.light == "red"
     client.writes.clear()
 
-    # Battery.
+    # Battery: readings while moving are ignored (sag under load).
     await feed("06 00 01 06 06 4b")
     assert train.battery == 75
+    assert train.moving  # speed 50 was set above
+    await feed("06 00 01 06 06 3c")
+    assert train.battery == 75
+    assert train.battery_low is False
+    train.speed_setpoint = 0
+    await feed("06 00 01 06 06 12")
+    assert train.battery == 18 and train.battery_low is True
+    await feed("06 00 01 06 06 50")
+    assert train.battery_low is False
+    await feed("06 00 03 01 04 ff")  # hub's own low-voltage alert wins
+    assert train.battery_low is True
+    await feed("06 00 03 01 04 00")
+    assert train.battery_low is False
+    train.speed_setpoint = 50
 
     # Colour sensor attached on 0x12: info -> names -> subscribe to C TAG.
     await feed("0f 00 04 12 01 2b 00 00 00 00 10 00 00 00 10")

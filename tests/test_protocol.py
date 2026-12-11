@@ -47,6 +47,10 @@ class OutgoingFrames(unittest.TestCase):
         self.assertEqual(p.battery_request(), h("05 00 01 06 05"))
         self.assertEqual(p.battery_enable_updates(), h("05 00 01 06 02"))
 
+    def test_low_voltage_alert(self):
+        self.assertEqual(p.low_voltage_alert_enable(), h("05 00 03 01 01"))
+        self.assertEqual(p.low_voltage_alert_request(), h("05 00 03 01 03"))
+
     def test_port_requests(self):
         self.assertEqual(p.port_info_request(0x12), h("05 00 21 12 01"))
         self.assertEqual(p.port_mode_name_request(0x12, 1), h("06 00 22 12 01 00"))
@@ -56,6 +60,10 @@ class OutgoingFrames(unittest.TestCase):
 class IncomingFrames(unittest.TestCase):
     def test_battery(self):
         self.assertEqual(p.parse(h("06 00 01 06 06 4b")), p.Battery(75))
+
+    def test_hub_alert(self):
+        self.assertEqual(p.parse(h("06 00 03 01 04 ff")), p.HubAlert(0x01, True))
+        self.assertEqual(p.parse(h("06 00 03 01 04 00")), p.HubAlert(0x01, False))
 
     def test_attached_io(self):
         self.assertEqual(

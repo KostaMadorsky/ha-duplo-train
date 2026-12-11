@@ -12,3 +12,6 @@ RECONNECT_INTERVAL = 10.0
 SETTLE_DELAY = 0.5
 # Frames kept for diagnostics.
 FRAME_HISTORY = 200
+# Battery percentage at or below which "Battery low" turns on, unless the hub's
+# own low-voltage alert has already said so.
+LOW_BATTERY_PERCENT = 20

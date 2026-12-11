@@ -19,13 +19,30 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "battery_low": {
+        "name": "Battery low"
+      }
+    },
     "button": {
-      "stop": { "name": "Stop" },
-      "horn": { "name": "Horn" },
-      "sound_steam": { "name": "Steam" },
-      "sound_brake": { "name": "Brake" },
-      "sound_station_departure": { "name": "Station departure" },
-      "sound_water_refill": { "name": "Water refill" }
+      "stop": {
+        "name": "Stop"
+      },
+      "horn": {
+        "name": "Horn"
+      },
+      "sound_steam": {
+        "name": "Steam"
+      },
+      "sound_brake": {
+        "name": "Brake"
+      },
+      "sound_station_departure": {
+        "name": "Station departure"
+      },
+      "sound_water_refill": {
+        "name": "Water refill"
+      }
     },
     "event": {
       "tile": {
@@ -51,7 +68,9 @@
       }
     },
     "number": {
-      "speed": { "name": "Speed" }
+      "speed": {
+        "name": "Speed"
+      }
     },
     "select": {
       "light": {
@@ -72,7 +91,9 @@
       }
     },
     "sensor": {
-      "measured_speed": { "name": "Measured speed" },
+      "measured_speed": {
+        "name": "Measured speed"
+      },
       "last_tile": {
         "name": "Last tile",
         "state": {
@@ -92,7 +113,9 @@
       }
     },
     "switch": {
-      "control": { "name": "Home Assistant control" }
+      "control": {
+        "name": "Home Assistant control"
+      }
     }
   }
 }

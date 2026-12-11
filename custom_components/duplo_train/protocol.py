@@ -29,6 +29,7 @@ PORT_MULTI = 0x34  # LED and horn
 
 MSG_HUB_PROPERTY = 0x01
 MSG_HUB_ACTION = 0x02
+MSG_HUB_ALERT = 0x03
 MSG_HUB_ATTACHED_IO = 0x04
 MSG_GENERIC_ERROR = 0x05
 MSG_PORT_INFO_REQUEST = 0x21
@@ -45,6 +46,11 @@ PROPERTY_BATTERY = 0x06
 PROPERTY_OP_ENABLE_UPDATES = 0x02
 PROPERTY_OP_REQUEST_UPDATE = 0x05
 PROPERTY_OP_UPDATE = 0x06
+
+ALERT_LOW_VOLTAGE = 0x01
+ALERT_OP_ENABLE_UPDATES = 0x01
+ALERT_OP_REQUEST_UPDATE = 0x03
+ALERT_OP_UPDATE = 0x04
 
 HUB_ACTION_WILL_SWITCH_OFF = 0x30
 HUB_ACTION_WILL_DISCONNECT = 0x31
@@ -130,6 +136,15 @@ def battery_request() -> bytes:
     return _frame(MSG_HUB_PROPERTY, PROPERTY_BATTERY, PROPERTY_OP_REQUEST_UPDATE)
 
 
+def low_voltage_alert_enable() -> bytes:
+    """Ask the hub to report its own low-battery alert when it changes."""
+    return _frame(MSG_HUB_ALERT, ALERT_LOW_VOLTAGE, ALERT_OP_ENABLE_UPDATES)
+
+
+def low_voltage_alert_request() -> bytes:
+    return _frame(MSG_HUB_ALERT, ALERT_LOW_VOLTAGE, ALERT_OP_REQUEST_UPDATE)
+
+
 def port_info_request(port: int) -> bytes:
     """Ask for a port's mode count and input/output mode bitmasks."""
     return _frame(MSG_PORT_INFO_REQUEST, port, 0x01)
@@ -150,6 +165,12 @@ def input_format_setup(port: int, mode: int, delta: int = 1, notify: bool = True
 @dataclass(frozen=True)
 class Battery:
     percent: int
+
+
+@dataclass(frozen=True)
+class HubAlert:
+    alert: int
+    active: bool
 
 
 @dataclass(frozen=True)
@@ -213,7 +234,7 @@ class Unknown:
 
 
 Message = (
-    Battery | AttachedIO | PortInfo | PortModeName | PortValue | PortInputFormat
+    Battery | HubAlert | AttachedIO | PortInfo | PortModeName | PortValue | PortInputFormat
     | HubAction | GenericError | OutputFeedback | Unknown
 )
 
@@ -230,6 +251,8 @@ def parse(data: bytes) -> Message:
     try:
         if kind == MSG_HUB_PROPERTY and data[3] == PROPERTY_BATTERY and data[4] == PROPERTY_OP_UPDATE:
             return Battery(data[5])
+        if kind == MSG_HUB_ALERT and data[4] == ALERT_OP_UPDATE:
+            return HubAlert(data[3], data[5] != 0)
         if kind == MSG_HUB_ATTACHED_IO:
             device_type = (
                 int.from_bytes(data[5:7], "little") if data[4] != 0 and len(data) >= 7 else None

@@ -28,7 +28,13 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from . import protocol as p
-from .const import DOMAIN, FRAME_HISTORY, RECONNECT_INTERVAL, SETTLE_DELAY
+from .const import (
+    DOMAIN,
+    FRAME_HISTORY,
+    LOW_BATTERY_PERCENT,
+    RECONNECT_INTERVAL,
+    SETTLE_DELAY,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,6 +77,7 @@ class DuploTrain:
 
         self.connected = False
         self.battery: int | None = None
+        self.low_voltage_alert: bool | None = None
         self.speed_setpoint = 0
         self.light: str | None = None
         self.measured_speed: int | None = None
@@ -107,6 +114,21 @@ class DuploTrain:
     def _notify(self) -> None:
         for update in list(self._listeners):
             update()
+
+    @property
+    def moving(self) -> bool:
+        if self.measured_speed is not None:
+            return self.measured_speed != 0
+        return self.speed_setpoint != 0
+
+    @property
+    def battery_low(self) -> bool | None:
+        """The hub's own alert, or the percentage when the hub hasn't sent one."""
+        if self.low_voltage_alert:
+            return True
+        if self.battery is None:
+            return self.low_voltage_alert
+        return self.battery <= LOW_BATTERY_PERCENT
 
     # Connection ----------------------------------------------------------
 
@@ -204,6 +226,8 @@ class DuploTrain:
         await asyncio.sleep(SETTLE_DELAY)
         await self._write(p.battery_enable_updates())
         await self._write(p.battery_request())
+        await self._write(p.low_voltage_alert_enable())
+        await self._write(p.low_voltage_alert_request())
 
     @callback
     def _on_disconnect(self, client: BleakClient) -> None:
@@ -302,8 +326,14 @@ class DuploTrain:
         msg = p.parse(frame)
 
         if isinstance(msg, p.Battery):
-            if 0 <= msg.percent <= 100:
+            # The reading sags under motor load, so keep the last one taken at rest
+            # (as the 10427 MQTT bridge does). The first reading is always kept.
+            if 0 <= msg.percent <= 100 and (self.battery is None or not self.moving):
                 self.battery = msg.percent
+                self._notify()
+        elif isinstance(msg, p.HubAlert):
+            if msg.alert == p.ALERT_LOW_VOLTAGE:
+                self.low_voltage_alert = msg.active
                 self._notify()
         elif isinstance(msg, p.AttachedIO):
             if msg.event == 0:
@@ -372,6 +402,7 @@ class DuploTrain:
             "enabled": self.enabled,
             "connected": self.connected,
             "battery": self.battery,
+            "low_voltage_alert": self.low_voltage_alert,
             "speed_setpoint": self.speed_setpoint,
             "measured_speed": self.measured_speed,
             "light": self.light,
