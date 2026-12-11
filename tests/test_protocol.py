@@ -1,0 +1,127 @@
+"""Tests for the LWP3 frames. Loads protocol.py directly, without Home Assistant."""
+
+import importlib.util
+from pathlib import Path
+import sys
+import unittest
+
+_PATH = Path(__file__).parents[1] / "custom_components" / "duplo_train" / "protocol.py"
+_spec = importlib.util.spec_from_file_location("duplo_protocol", _PATH)
+p = importlib.util.module_from_spec(_spec)
+sys.modules["duplo_protocol"] = p
+_spec.loader.exec_module(p)
+
+
+def h(text: str) -> bytes:
+    return bytes.fromhex(text)
+
+
+class OutgoingFrames(unittest.TestCase):
+    """Frames match the working 10427 controllers byte for byte."""
+
+    def test_motor(self):
+        self.assertEqual(p.motor(50), h("08 00 81 32 11 51 00 32"))
+        self.assertEqual(p.motor(-50), h("08 00 81 32 11 51 00 ce"))
+        self.assertEqual(p.motor(0), h("08 00 81 32 11 51 00 00"))
+        self.assertEqual(p.motor(100), h("08 00 81 32 11 51 00 64"))
+        self.assertEqual(p.motor(-100), h("08 00 81 32 11 51 00 9c"))
+
+    def test_motor_clamps(self):
+        self.assertEqual(p.motor(150), p.motor(100))
+        self.assertEqual(p.motor(-150), p.motor(-100))
+
+    def test_light(self):
+        self.assertEqual(p.light("white"), h("0b 00 81 34 11 51 01 04 01 01 00"))
+        self.assertEqual(p.light("red"), h("0b 00 81 34 11 51 01 04 01 0c 00"))
+        self.assertEqual(p.light("off"), h("0b 00 81 34 11 51 01 04 01 00 00"))
+
+    def test_horn(self):
+        self.assertEqual(p.horn(), h("0b 00 81 34 11 51 01 07 01 00 00"))
+
+    def test_sound(self):
+        self.assertEqual(p.sound("horn"), h("08 00 81 01 11 51 01 09"))
+        self.assertEqual(p.sound("steam"), h("08 00 81 01 11 51 01 0a"))
+        self.assertEqual(p.sound("brake"), h("08 00 81 01 11 51 01 03"))
+
+    def test_battery(self):
+        self.assertEqual(p.battery_request(), h("05 00 01 06 05"))
+        self.assertEqual(p.battery_enable_updates(), h("05 00 01 06 02"))
+
+    def test_port_requests(self):
+        self.assertEqual(p.port_info_request(0x12), h("05 00 21 12 01"))
+        self.assertEqual(p.port_mode_name_request(0x12, 1), h("06 00 22 12 01 00"))
+        self.assertEqual(p.input_format_setup(0x36, 0), h("0a 00 41 36 00 01 00 00 00 01"))
+
+
+class IncomingFrames(unittest.TestCase):
+    def test_battery(self):
+        self.assertEqual(p.parse(h("06 00 01 06 06 4b")), p.Battery(75))
+
+    def test_attached_io(self):
+        self.assertEqual(
+            p.parse(h("0f 00 04 34 01 5a 00 00 00 00 10 00 00 00 10")),
+            p.AttachedIO(0x34, 1, 0x005A),
+        )
+        self.assertEqual(p.parse(h("07 00 04 10 02 2c 00")), p.AttachedIO(0x10, 2, 0x2C))
+        self.assertEqual(p.parse(h("05 00 04 10 00")), p.AttachedIO(0x10, 0, None))
+
+    def test_port_info(self):
+        self.assertEqual(
+            p.parse(h("0b 00 43 12 01 07 05 1f 00 00 00")),
+            p.PortInfo(0x12, 0x07, 5, 0x1F, 0),
+        )
+
+    def test_mode_name(self):
+        self.assertEqual(
+            p.parse(h("11 00 44 12 01 00 43 20 54 41 47 00 00 00 00 00 00")),
+            p.PortModeName(0x12, 1, "C TAG"),
+        )
+
+    def test_port_value(self):
+        msg = p.parse(h("06 00 45 36 d6 ff"))
+        self.assertEqual(msg, p.PortValue(0x36, h("d6 ff")))
+        self.assertEqual(p.decode_signed(msg.raw), -42)
+        self.assertEqual(p.decode_signed(h("2a 00")), 42)
+        self.assertEqual(p.decode_signed(h("09")), 9)
+
+    def test_error_and_feedback(self):
+        self.assertEqual(p.parse(h("05 00 05 81 06")), p.GenericError(0x81, 0x06))
+        self.assertEqual(p.parse(h("05 00 82 32 0a")), p.OutputFeedback(0x32, 0x0A))
+
+    def test_long_length_and_garbage(self):
+        self.assertEqual(p.parse(h("86 00 00 01 06 06 4b")), p.Battery(75))
+        self.assertIsInstance(p.parse(h("02 00")), p.Unknown)
+        self.assertIsInstance(p.parse(h("04 00 43 12")), p.Unknown)
+
+
+class Discovery(unittest.TestCase):
+    def test_system_type(self):
+        self.assertEqual(p.system_type(h("00 21 00 00 00 00")), 0x21)
+        self.assertIsNone(p.system_type(None))
+        self.assertTrue(p.is_duplo(0x21))
+        self.assertTrue(p.is_duplo(0x20))
+        self.assertFalse(p.is_duplo(0x80))  # Technic hub
+        self.assertFalse(p.is_duplo(0x41))  # Powered Up hub
+
+    def test_choose_subscription(self):
+        self.assertEqual(
+            p.choose_subscription({0: "COLOR", 1: "C TAG", 2: "REFLT", 3: "RGB I"}),
+            ("tile", 1),
+        )
+        self.assertEqual(p.choose_subscription({0: "COLOR", 2: "REFLT"}), ("tile", 0))
+        self.assertEqual(p.choose_subscription({0: "SPEED", 1: "COUNT"}), ("speed", 0))
+        self.assertIsNone(p.choose_subscription({0: "VLT L", 1: "VLT S"}))
+
+
+class Tiles(unittest.TestCase):
+    def test_one_event_per_tile(self):
+        t = p.TileTracker()
+        readings = [0xFF, 9, 9, 9, 0xFF, 0xFF, 6, 6, 3, 9, 42]
+        events = [t.update(v) for v in readings]
+        self.assertEqual(
+            [e for e in events if e], ["red", "green", "blue", "red", "other"]
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

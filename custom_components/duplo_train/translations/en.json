@@ -1,0 +1,98 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "description": "Choose the train. Press the button on top of it first so it's awake and advertising.",
+        "data": {
+          "address": "Train"
+        }
+      },
+      "bluetooth_confirm": {
+        "description": "Add {name}? Home Assistant will connect to it whenever it's awake, so the LEGO app can't connect at the same time. Turn off its Home Assistant control switch to use the app."
+      }
+    },
+    "abort": {
+      "already_configured": "This train is already set up.",
+      "no_devices_found": "No awake DUPLO train is in range of a Bluetooth adapter or proxy. Press the button on top of the train and try again.",
+      "not_supported": "This LEGO hub isn't a DUPLO train."
+    }
+  },
+  "entity": {
+    "button": {
+      "stop": { "name": "Stop" },
+      "horn": { "name": "Horn" },
+      "sound_steam": { "name": "Steam" },
+      "sound_brake": { "name": "Brake" },
+      "sound_station_departure": { "name": "Station departure" },
+      "sound_water_refill": { "name": "Water refill" }
+    },
+    "event": {
+      "tile": {
+        "name": "Tile",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "black": "Black",
+              "pink": "Pink",
+              "purple": "Purple",
+              "blue": "Blue",
+              "light_blue": "Light blue",
+              "cyan": "Cyan",
+              "green": "Green",
+              "yellow": "Yellow",
+              "orange": "Orange",
+              "red": "Red",
+              "white": "White",
+              "other": "Other"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "speed": { "name": "Speed" }
+    },
+    "select": {
+      "light": {
+        "name": "Light",
+        "state": {
+          "off": "Off",
+          "white": "White",
+          "green": "Green",
+          "yellow": "Yellow",
+          "light_blue": "Light blue",
+          "purple": "Purple",
+          "light_pink": "Light pink",
+          "red": "Red",
+          "red_pink": "Red pink",
+          "purple_pink": "Purple pink",
+          "dark_blue": "Dark blue"
+        }
+      }
+    },
+    "sensor": {
+      "measured_speed": { "name": "Measured speed" },
+      "last_tile": {
+        "name": "Last tile",
+        "state": {
+          "black": "Black",
+          "pink": "Pink",
+          "purple": "Purple",
+          "blue": "Blue",
+          "light_blue": "Light blue",
+          "cyan": "Cyan",
+          "green": "Green",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red",
+          "white": "White",
+          "other": "Other"
+        }
+      }
+    },
+    "switch": {
+      "control": { "name": "Home Assistant control" }
+    }
+  }
+}

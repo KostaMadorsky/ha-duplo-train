@@ -1,0 +1,23 @@
+{
+  "domain": "duplo_train",
+  "name": "LEGO DUPLO Train",
+  "bluetooth": [
+    {
+      "connectable": true,
+      "manufacturer_id": 919
+    },
+    {
+      "connectable": true,
+      "service_uuid": "00001623-1212-efde-1623-785feabcd123"
+    }
+  ],
+  "codeowners": ["@KostaMadorsky"],
+  "config_flow": true,
+  "dependencies": ["bluetooth_adapters"],
+  "documentation": "https://github.com/KostaMadorsky/ha-duplo-train",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/KostaMadorsky/ha-duplo-train/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

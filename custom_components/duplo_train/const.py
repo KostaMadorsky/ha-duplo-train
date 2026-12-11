@@ -1,0 +1,14 @@
+"""Constants for the LEGO DUPLO Train integration."""
+
+DOMAIN = "duplo_train"
+
+CONF_SYSTEM_TYPE = "system_type"
+CONF_ENABLED = "enabled"
+
+# Minimum gap between connection attempts started by advertisements.
+RECONNECT_INTERVAL = 10.0
+# Pause after subscribing before the first write; the hub drops commands sent
+# immediately after bonding.
+SETTLE_DELAY = 0.5
+# Frames kept for diagnostics.
+FRAME_HISTORY = 200
