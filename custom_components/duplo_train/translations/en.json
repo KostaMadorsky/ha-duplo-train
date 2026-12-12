@@ -10,12 +10,20 @@
       },
       "bluetooth_confirm": {
         "description": "Add {name}? Home Assistant will connect to it whenever it's awake, so the LEGO app can't connect at the same time. Turn off its Home Assistant control switch to use the app."
+      },
+      "link": {
+        "description": "Found {name}. Is it a new train, or one you added before? Trains change their Bluetooth address every time they're switched on, so a train you already have can look new once.",
+        "data": {
+          "train": "Train"
+        }
       }
     },
     "abort": {
-      "already_configured": "This train is already set up.",
+      "already_configured": "This train is already set up. Home Assistant now follows it at its new Bluetooth address.",
       "no_devices_found": "No awake DUPLO train is in range of a Bluetooth adapter or proxy. Press the button on top of the train and try again.",
-      "not_supported": "This LEGO hub isn't a DUPLO train."
+      "not_supported": "This LEGO hub isn't a DUPLO train.",
+      "cannot_connect": "Couldn't connect to the train to identify it. Make sure it's awake, in range of a Bluetooth proxy and not connected to the LEGO app, then try again.",
+      "linked": "The train is linked to your existing one, which now follows it when its Bluetooth address changes."
     }
   },
   "entity": {

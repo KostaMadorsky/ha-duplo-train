@@ -56,6 +56,8 @@ MSG_PORT_OUTPUT_COMMAND = 0x81
 MSG_PORT_OUTPUT_FEEDBACK = 0x82
 
 PROPERTY_BATTERY = 0x06
+# The hub's permanent address. It advertises a new random address at every power-on.
+PROPERTY_PRIMARY_MAC = 0x0D
 PROPERTY_OP_ENABLE_UPDATES = 0x02
 PROPERTY_OP_REQUEST_UPDATE = 0x05
 PROPERTY_OP_UPDATE = 0x06
@@ -133,6 +135,14 @@ def battery_request() -> bytes:
     return _frame(MSG_HUB_PROPERTY, PROPERTY_BATTERY, PROPERTY_OP_REQUEST_UPDATE)
 
 
+def hub_property_request(prop: int) -> bytes:
+    return _frame(MSG_HUB_PROPERTY, prop, PROPERTY_OP_REQUEST_UPDATE)
+
+
+def format_mac(value: bytes) -> str | None:
+    return ":".join(f"{b:02X}" for b in value) if len(value) == 6 else None
+
+
 def low_voltage_alert_enable() -> bytes:
     """Ask the hub to report its own low-battery alert when it changes."""
     return _frame(MSG_HUB_ALERT, ALERT_LOW_VOLTAGE, ALERT_OP_ENABLE_UPDATES)
@@ -162,6 +172,12 @@ def input_format_setup(port: int, mode: int, delta: int = 1, notify: bool = True
 @dataclass(frozen=True)
 class Battery:
     percent: int
+
+
+@dataclass(frozen=True)
+class HubProperty:
+    prop: int
+    value: bytes
 
 
 @dataclass(frozen=True)
@@ -231,7 +247,7 @@ class Unknown:
 
 
 Message = (
-    Battery | HubAlert | AttachedIO | PortInfo | PortModeName | PortValue | PortInputFormat
+    Battery | HubProperty | HubAlert | AttachedIO | PortInfo | PortModeName | PortValue | PortInputFormat
     | HubAction | GenericError | OutputFeedback | Unknown
 )
 
@@ -248,6 +264,8 @@ def parse(data: bytes) -> Message:
     try:
         if kind == MSG_HUB_PROPERTY and data[3] == PROPERTY_BATTERY and data[4] == PROPERTY_OP_UPDATE:
             return Battery(data[5])
+        if kind == MSG_HUB_PROPERTY and data[4] == PROPERTY_OP_UPDATE:
+            return HubProperty(data[3], data[5:])
         if kind == MSG_HUB_ALERT and data[4] == ALERT_OP_UPDATE:
             return HubAlert(data[3], data[5] != 0)
         if kind == MSG_HUB_ATTACHED_IO:

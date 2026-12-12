@@ -4,6 +4,8 @@ DOMAIN = "duplo_train"
 
 CONF_SYSTEM_TYPE = "system_type"
 CONF_ENABLED = "enabled"
+# The hub's permanent address, which identifies a train across its changing Bluetooth addresses.
+CONF_HUB_MAC = "hub_mac"
 
 # Minimum gap between connection attempts started by advertisements.
 RECONNECT_INTERVAL = 10.0

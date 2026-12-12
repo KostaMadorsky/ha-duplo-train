@@ -10,12 +10,12 @@ from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from . import protocol as p
-from .const import CONF_ENABLED, CONF_SYSTEM_TYPE, DOMAIN
+from .const import CONF_ENABLED, CONF_HUB_MAC, CONF_SYSTEM_TYPE, DOMAIN
 from .train import DuploTrain
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -51,12 +51,21 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: DuploConfigEntry) -> bool:
     address = entry.data[CONF_ADDRESS]
     system = entry.data.get(CONF_SYSTEM_TYPE)
+
+    @callback
+    def remember_hub_mac(mac: str) -> None:
+        # Lets discovery recognise this train after it changes its Bluetooth address.
+        if entry.data.get(CONF_HUB_MAC) != mac:
+            hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HUB_MAC: mac})
+
     train = DuploTrain(
         hass,
         address,
         entry.title,
         p.SYSTEM_TYPE_MODELS.get(system, "DUPLO Train"),
         enabled=entry.options.get(CONF_ENABLED, True),
+        key=entry.unique_id or address,
+        on_hub_mac=remember_hub_mac,
     )
     entry.runtime_data = train
 

@@ -57,9 +57,15 @@ class DuploTrain:
         name: str,
         model: str,
         enabled: bool,
+        key: str | None = None,
+        on_hub_mac: Callable[[str], None] | None = None,
     ) -> None:
         self.hass = hass
         self.address = address
+        # Stable id for entities and the device: the config entry's unique id.
+        self.key = key or address
+        self.hub_mac: str | None = None
+        self._on_hub_mac = on_hub_mac
         self.name = name
         self.model = model
         self.enabled = enabled
@@ -226,6 +232,7 @@ class DuploTrain:
         # port discovery would never subscribe to it.
         for port, mode, delta in p.SUBSCRIPTIONS:
             await self._write(p.input_format_setup(port, mode, delta))
+        await self._write(p.hub_property_request(p.PROPERTY_PRIMARY_MAC))
 
     @callback
     def _on_disconnect(self, client: BleakClient) -> None:
@@ -327,6 +334,11 @@ class DuploTrain:
             if 0 <= msg.percent <= 100 and (self.battery is None or not self.moving):
                 self.battery = msg.percent
                 self._notify()
+        elif isinstance(msg, p.HubProperty):
+            if msg.prop == p.PROPERTY_PRIMARY_MAC and (mac := p.format_mac(msg.value)):
+                self.hub_mac = mac
+                if self._on_hub_mac:
+                    self._on_hub_mac(mac)
         elif isinstance(msg, p.HubAlert):
             if msg.alert == p.ALERT_LOW_VOLTAGE:
                 self.low_voltage_alert = msg.active

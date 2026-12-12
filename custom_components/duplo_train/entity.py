@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 
+from .const import DOMAIN
 from .train import DuploTrain
 
 
@@ -18,8 +19,10 @@ class DuploTrainEntity(Entity):
     def __init__(self, train: DuploTrain, description: EntityDescription) -> None:
         self.train = train
         self.entity_description = description
-        self._attr_unique_id = f"{train.address}_{description.key}"
+        # The key never changes, though the train's Bluetooth address does.
+        self._attr_unique_id = f"{train.key}_{description.key}"
         self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, train.key)},
             connections={(CONNECTION_BLUETOOTH, train.address)},
             name=train.name,
             manufacturer="LEGO",

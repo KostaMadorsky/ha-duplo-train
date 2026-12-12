@@ -53,6 +53,16 @@ class OutgoingFrames(unittest.TestCase):
 
 
 class IncomingFrames(unittest.TestCase):
+    def test_primary_mac(self):
+        # Reply captured from the yellow 10427 train, identical across power cycles.
+        msg = p.parse(bytes.fromhex("0b 00 01 0d 06 9c 9a c0 12 34 56"))
+        self.assertEqual(msg, p.HubProperty(0x0D, bytes.fromhex("9c9ac0123456")))
+        self.assertEqual(p.format_mac(msg.value), "9C:9A:C0:12:34:56")
+        self.assertIsNone(p.format_mac(b"\x01\x02"))
+
+    def test_primary_mac_request(self):
+        self.assertEqual(p.hub_property_request(p.PROPERTY_PRIMARY_MAC), bytes.fromhex("05 00 01 0d 05"))
+
     def test_battery(self):
         self.assertEqual(p.parse(h("06 00 01 06 06 4b")), p.Battery(75))
 
