@@ -81,33 +81,35 @@
     .led.on.green { background: #3ddc63; box-shadow: 0 0 10px #3ddc63; }
     .led.on.amber { background: #ffb020; box-shadow: 0 0 10px #ffb020; }
     .led.on.red { background: #ff3b30; box-shadow: 0 0 10px #ff3b30; }
-    .console { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 14px; padding: 4px 18px 14px; }
+    .console { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 14px; padding: 4px 18px 14px; }
+    .left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     .dial { background: radial-gradient(circle at 50% 70%, #2b323c, #15191f); border-radius: 14px;
       padding: 8px 8px 4px; box-shadow: inset 0 2px 8px rgba(0,0,0,.6);
-      display: flex; flex-direction: column; justify-content: center; }
+      display: flex; flex-direction: column; justify-content: center; flex: 1; }
     .dial svg { width: 100%; height: auto; display: block; }
-    .readout { text-align: center; font: 600 13px/1.2 ui-monospace, Menlo, Consolas, monospace;
-      color: #9fe6b0; padding-bottom: 4px; }
-    .throttle { display: flex; flex-direction: column; align-items: center; gap: 6px;
+    .readout { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; padding-bottom: 6px;
+      font: 600 13px/1.3 ui-monospace, Menlo, Consolas, monospace; color: #9fe6b0; }
+    .readout span { white-space: nowrap; }
+    .throttle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
       background: #14181d; border-radius: 14px; padding: 10px 0; box-shadow: inset 0 2px 8px rgba(0,0,0,.6); }
-    .step { width: 80px; height: 52px; border-radius: 14px; font-size: 22px; font-weight: 800; line-height: 1;
+    .step { width: 100px; height: 60px; border-radius: 16px; font-size: 26px; font-weight: 800; line-height: 1;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
     .step small { font-size: 10px; letter-spacing: 1px; }
     .step.up { background: linear-gradient(#3ddc63, #23964a); color: #062b12; box-shadow: 0 3px 0 #145c2c; }
     .step.down { background: linear-gradient(#ff9a6c, #d8612f); color: #3a1300; box-shadow: 0 3px 0 #7d3514; }
     .step:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.6); }
-    .slot { position: relative; height: 236px; width: 64px; display: flex; justify-content: center; }
-    .slot::before { content: ''; position: absolute; top: 6px; bottom: 6px; left: 50%; width: 10px;
-      margin-left: -5px; border-radius: 5px; background: #07090b; box-shadow: inset 0 1px 3px #000; }
+    .slot { position: relative; height: 272px; width: 84px; display: flex; justify-content: center; }
+    .slot::before { content: ''; position: absolute; top: 6px; bottom: 6px; left: 50%; width: 12px;
+      margin-left: -6px; border-radius: 5px; background: #07090b; box-shadow: inset 0 1px 3px #000; }
     .slot::after { content: ''; position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; background: #59606b; }
     input.lever { -webkit-appearance: none; appearance: none; writing-mode: vertical-lr; direction: rtl;
-      width: 64px; height: 236px; margin: 0; background: transparent; position: relative; z-index: 1; cursor: grab;
+      width: 84px; height: 272px; margin: 0; background: transparent; position: relative; z-index: 1; cursor: grab;
       touch-action: none; }
-    input.lever::-webkit-slider-runnable-track { background: transparent; width: 64px; }
+    input.lever::-webkit-slider-runnable-track { background: transparent; width: 84px; }
     input.lever::-moz-range-track { background: transparent; }
-    input.lever::-webkit-slider-thumb { -webkit-appearance: none; width: 64px; height: 44px; border-radius: 10px;
+    input.lever::-webkit-slider-thumb { -webkit-appearance: none; width: 84px; height: 60px; border-radius: 14px;
       background: linear-gradient(#e0322b, #9e1712); box-shadow: 0 3px 6px rgba(0,0,0,.6), inset 0 1px 0 #ff8078; }
-    input.lever::-moz-range-thumb { width: 64px; height: 44px; border: 0; border-radius: 10px;
+    input.lever::-moz-range-thumb { width: 84px; height: 60px; border: 0; border-radius: 14px;
       background: linear-gradient(#e0322b, #9e1712); }
     input.lever:disabled { cursor: not-allowed; }
     .buttons { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 0 18px 14px; }
@@ -123,8 +125,8 @@
     .big:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.6); }
     .section { padding: 0 18px 14px; }
     .title { font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #a9b0ba; margin-bottom: 8px; }
-    .colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
-    .colour { height: 44px; border-radius: 50%; border: 3px solid #2b313a; background: var(--c);
+    .colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; justify-items: center; }
+    .colour { width: 100%; max-width: 52px; aspect-ratio: 1; padding: 0; border-radius: 50%; border: 3px solid #2b313a; background: var(--c);
       box-shadow: inset 0 -4px 6px rgba(0,0,0,.35); }
     .colour.selected { border-color: #ffd84a; box-shadow: 0 0 12px var(--c), inset 0 -4px 6px rgba(0,0,0,.35); }
     .colour.off { background: repeating-linear-gradient(45deg, #3a3f47 0 6px, #2b3038 6px 12px); }
@@ -244,17 +246,17 @@
           </div>
           <div class="asleep" hidden>Asleep or out of range. Press the button on top of the train to wake it.</div>
           <div class="console">
-            <div class="dial">${dial()}<div class="readout"></div></div>
+            <div class="left">
+              <div class="dial">${dial()}<div class="readout"></div></div>
+              <button class="big horn">${ICON_HORN}HORN</button>
+              <button class="big stop">${ICON_STOP}STOP</button>
+            </div>
             <div class="throttle">
               <button class="step up" aria-label="Faster forward">▲<small>+5</small></button>
               <div class="slot"><input class="lever" type="range" min="-100" max="100" step="5" value="0"
                 aria-label="Throttle"></div>
               <button class="step down" aria-label="Slower or reverse">▼<small>−5</small></button>
             </div>
-          </div>
-          <div class="buttons">
-            <button class="big stop">${ICON_STOP}STOP</button>
-            <button class="big horn">${ICON_HORN}HORN</button>
           </div>
           <div class="section"><div class="title">HEADLIGHTS</div><div class="colours">${colours}</div></div>
           <div class="info">
@@ -406,9 +408,11 @@
         el.lever.value = String(Math.round(speed / STEP) * STEP);
         this._showSpeed(speed);
       }
-      el.readout.textContent = connected
-        ? `MOTOR ${speed > 0 ? '+' : ''}${Math.round(speed)}%  ·  WHEELS ${measured === null ? '–' : `${measured > 0 ? '+' : ''}${measured}%`}`
-        : 'OFFLINE';
+      // POWER: what the motor is given. SPEED: what the wheels actually do (the train's speedometer).
+      const signed = (v) => (v === null ? '–' : `${v > 0 ? '+' : ''}${Math.round(v)}%`);
+      el.readout.innerHTML = connected
+        ? `<span title="Power the motor is given">POWER ${signed(speed)}</span><span title="How fast the wheels turn">SPEED ${signed(measured)}</span>`
+        : '<span>OFFLINE</span>';
 
       const enabled = hass.states[ents.control]?.state === 'on';
       for (const b of [el.lever, el.up, el.down, el.stop, el.horn, ...el.colours]) b.disabled = !connected;
