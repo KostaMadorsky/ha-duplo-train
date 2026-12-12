@@ -107,11 +107,24 @@
       touch-action: none; }
     input.lever::-webkit-slider-runnable-track { background: transparent; width: 84px; }
     input.lever::-moz-range-track { background: transparent; }
-    input.lever::-webkit-slider-thumb { -webkit-appearance: none; width: 84px; height: 60px; border-radius: 14px;
-      background: linear-gradient(#e0322b, #9e1712); box-shadow: 0 3px 6px rgba(0,0,0,.6), inset 0 1px 0 #ff8078; }
-    input.lever::-moz-range-thumb { width: 84px; height: 60px; border: 0; border-radius: 14px;
-      background: linear-gradient(#e0322b, #9e1712); }
+    /* Throttle handle: a steel grip with ridges and a yellow index line, shaded like a cylinder. */
+    input.lever::-webkit-slider-thumb { -webkit-appearance: none; width: 84px; height: 60px; border-radius: 16px;
+      border: 2px solid #101317; box-sizing: border-box; background: var(--grip);
+      box-shadow: 0 5px 0 #0b0d10, 0 8px 14px rgba(0,0,0,.7), inset 0 2px 0 rgba(255,255,255,.55); }
+    input.lever::-moz-range-thumb { width: 84px; height: 60px; border-radius: 16px; border: 2px solid #101317;
+      box-sizing: border-box; background: var(--grip); box-shadow: 0 5px 0 #0b0d10, 0 8px 14px rgba(0,0,0,.7); }
+    input.lever {
+      --grip:
+        linear-gradient(to bottom, transparent 44%, #111 44%, #111 46%, #ffd21f 46%, #ffd21f 54%, #111 54%, #111 56%, transparent 56%),
+        repeating-linear-gradient(to bottom, rgba(255,255,255,.35) 0 2px, rgba(0,0,0,.28) 2px 6px),
+        linear-gradient(to right, #2c3138 0%, #7d8792 14%, #dfe4ea 38%, #f7f9fb 48%, #b4bcc6 64%, #59626d 86%, #23272d 100%);
+    }
+    input.lever:active { cursor: grabbing; }
     input.lever:disabled { cursor: not-allowed; }
+    input.lever:disabled { --grip:
+        linear-gradient(to bottom, transparent 46%, #6b5a1c 46%, #6b5a1c 54%, transparent 54%),
+        repeating-linear-gradient(to bottom, rgba(255,255,255,.12) 0 2px, rgba(0,0,0,.25) 2px 6px),
+        linear-gradient(to right, #262a30, #4d545d 45%, #2a2e34); }
     .buttons { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 0 18px 14px; }
     button { font: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     button:disabled { cursor: not-allowed; opacity: .45; }
