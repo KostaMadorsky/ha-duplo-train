@@ -81,6 +81,8 @@
     .led.on.green { background: #3ddc63; box-shadow: 0 0 10px #3ddc63; }
     .led.on.amber { background: #ffb020; box-shadow: 0 0 10px #ffb020; }
     .led.on.red { background: #ff3b30; box-shadow: 0 0 10px #ff3b30; }
+    .led.blink { animation: blink 1s steps(2, start) infinite; }
+    @keyframes blink { to { visibility: hidden; } }
     .console { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 14px; padding: 4px 18px 14px; }
     .left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     .dial { background: radial-gradient(circle at 50% 70%, #2b323c, #15191f); border-radius: 14px;
@@ -416,7 +418,11 @@
       const connected = hass.states[ents.connected]?.state === 'on';
       el.conn.className = `led conn ${connected ? 'on green' : 'on red'}`;
       const low = hass.states[ents.batteryLow]?.state === 'on';
-      el.batt.className = `led batt ${low ? 'on amber' : connected ? 'on green' : ''}`;
+      const level = num(hass, ents.battery);
+      // Same bands as the battery bar: green above 40 %, orange to 21 %, red (blinking) at 20 % or a low-voltage alert.
+      const battColour = low || (level !== null && level <= 20) ? 'on red blink'
+        : level !== null && level <= 40 ? 'on amber' : level !== null || connected ? 'on green' : '';
+      el.batt.className = `led batt ${battColour}`;
       el.asleep.hidden = connected;
 
       const motor = num(hass, ents.motor);
