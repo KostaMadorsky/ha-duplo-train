@@ -132,19 +132,21 @@
       box-shadow: inset 0 -4px 6px rgba(0,0,0,.35); }
     .colour.selected { border-color: #ffd84a; box-shadow: 0 0 12px var(--c), inset 0 -4px 6px rgba(0,0,0,.35); }
     .colour.off { background: repeating-linear-gradient(45deg, #3a3f47 0 6px, #2b3038 6px 12px); }
-    .info { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 12px; padding: 0 18px 14px; }
+    .info { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 0 18px 14px; }
     .panel { background: #14181d; border-radius: 14px; padding: 12px; box-sizing: border-box;
       box-shadow: inset 0 2px 8px rgba(0,0,0,.6); }
     .battery { display: flex; flex-direction: column; gap: 10px; padding-right: 6px; }
-    .cell { height: 18px; border: 2px solid #59606b; border-radius: 5px; padding: 2px; position: relative; }
+    .cell { height: 18px; max-width: 150px; border: 2px solid #59606b; border-radius: 5px; padding: 2px; position: relative; }
     .cell::after { content: ''; position: absolute; right: -6px; top: 5px; width: 4px; height: 8px;
       background: #59606b; border-radius: 0 2px 2px 0; }
     .charge { height: 100%; border-radius: 2px; background: #3ddc63; width: 0; }
     .big-number { font: 700 24px/1 ui-monospace, Menlo, Consolas, monospace; }
     .sub { font-size: 12px; color: #a9b0ba; margin-top: 8px; }
-    .tiles { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-    .history { display: flex; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
-    .pill { width: 24px; height: 50px; border-radius: 10px; display: flex; align-items: flex-end;
+    .tiles-panel { container-type: inline-size; }
+    .tiles { display: flex; align-items: center; justify-content: center; gap: 8px; }
+    @container (max-width: 160px) { .history .pill:first-child { display: none; } }
+    .history { display: flex; justify-content: flex-end; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+    .pill { width: 22px; height: 50px; border-radius: 10px; display: flex; align-items: flex-end;
       justify-content: center; padding-bottom: 6px; box-sizing: border-box; flex: none; background: #2b313a; }
     .pill svg { width: 14px; height: 14px; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .history .pill { opacity: .8; }
@@ -152,7 +154,7 @@
     .pill.latest { width: 40px; height: 80px; border-radius: 16px; padding-bottom: 10px;
       box-shadow: 0 0 0 3px #ffd84a, 0 0 16px rgba(255,216,74,.45); margin: 3px 3px 3px 4px; }
     .pill.latest svg { width: 24px; height: 24px; }
-    .latest-info { text-align: right; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .latest-info { text-align: center; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tile-name { font-weight: 800; font-size: 16px; }
     .tile-when { display: inline; margin: 0; }
     .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -263,7 +265,7 @@
           </div>
           <div class="section"><div class="title">HEADLIGHTS</div><div class="colours-wrap"><div class="colours">${colours}</div></div></div>
           <div class="info">
-            <div class="panel">
+            <div class="panel tiles-panel">
               <div class="title">TILES</div>
               <div class="tiles">
                 <div class="history">${'<div class="pill empty"></div>'.repeat(4)}</div>
