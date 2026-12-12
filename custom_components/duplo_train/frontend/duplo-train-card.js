@@ -54,6 +54,11 @@
     return [...ids];
   }
 
+  const STEP = 5;          // throttle and step-button increment, %
+  const SEND_MS = 200;     // at most one speed command per this while dragging
+  const HOLD_MS = 1500;    // ignore the train's reports this long after a local change
+  const HISTORY_DAYS = 7;  // how far back to look for earlier tiles
+
   const num = (hass, id) => {
     const v = parseFloat(hass.states[id]?.state);
     return Number.isFinite(v) ? v : null;
@@ -76,27 +81,33 @@
     .led.on.green { background: #3ddc63; box-shadow: 0 0 10px #3ddc63; }
     .led.on.amber { background: #ffb020; box-shadow: 0 0 10px #ffb020; }
     .led.on.red { background: #ff3b30; box-shadow: 0 0 10px #ff3b30; }
-    .console { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 14px; padding: 4px 18px 14px; }
+    .console { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 14px; padding: 4px 18px 14px; }
     .dial { background: radial-gradient(circle at 50% 70%, #2b323c, #15191f); border-radius: 14px;
-      padding: 8px 8px 4px; box-shadow: inset 0 2px 8px rgba(0,0,0,.6); }
+      padding: 8px 8px 4px; box-shadow: inset 0 2px 8px rgba(0,0,0,.6);
+      display: flex; flex-direction: column; justify-content: center; }
     .dial svg { width: 100%; height: auto; display: block; }
     .readout { text-align: center; font: 600 13px/1.2 ui-monospace, Menlo, Consolas, monospace;
       color: #9fe6b0; padding-bottom: 4px; }
     .throttle { display: flex; flex-direction: column; align-items: center; gap: 6px;
       background: #14181d; border-radius: 14px; padding: 10px 0; box-shadow: inset 0 2px 8px rgba(0,0,0,.6); }
-    .throttle .lbl { font-size: 11px; font-weight: 700; color: #a9b0ba; letter-spacing: 1px; }
-    .throttle .lbl.fwd { color: #3ddc63; } .throttle .lbl.rev { color: #ff8a5c; }
-    .slot { position: relative; height: 176px; width: 44px; display: flex; justify-content: center; }
+    .step { width: 80px; height: 52px; border-radius: 14px; font-size: 22px; font-weight: 800; line-height: 1;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+    .step small { font-size: 10px; letter-spacing: 1px; }
+    .step.up { background: linear-gradient(#3ddc63, #23964a); color: #062b12; box-shadow: 0 3px 0 #145c2c; }
+    .step.down { background: linear-gradient(#ff9a6c, #d8612f); color: #3a1300; box-shadow: 0 3px 0 #7d3514; }
+    .step:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.6); }
+    .slot { position: relative; height: 236px; width: 64px; display: flex; justify-content: center; }
     .slot::before { content: ''; position: absolute; top: 6px; bottom: 6px; left: 50%; width: 10px;
       margin-left: -5px; border-radius: 5px; background: #07090b; box-shadow: inset 0 1px 3px #000; }
     .slot::after { content: ''; position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; background: #59606b; }
     input.lever { -webkit-appearance: none; appearance: none; writing-mode: vertical-lr; direction: rtl;
-      width: 44px; height: 176px; margin: 0; background: transparent; position: relative; z-index: 1; cursor: grab; }
-    input.lever::-webkit-slider-runnable-track { background: transparent; width: 44px; }
+      width: 64px; height: 236px; margin: 0; background: transparent; position: relative; z-index: 1; cursor: grab;
+      touch-action: none; }
+    input.lever::-webkit-slider-runnable-track { background: transparent; width: 64px; }
     input.lever::-moz-range-track { background: transparent; }
-    input.lever::-webkit-slider-thumb { -webkit-appearance: none; width: 44px; height: 30px; border-radius: 8px;
+    input.lever::-webkit-slider-thumb { -webkit-appearance: none; width: 64px; height: 44px; border-radius: 10px;
       background: linear-gradient(#e0322b, #9e1712); box-shadow: 0 3px 6px rgba(0,0,0,.6), inset 0 1px 0 #ff8078; }
-    input.lever::-moz-range-thumb { width: 44px; height: 30px; border: 0; border-radius: 8px;
+    input.lever::-moz-range-thumb { width: 64px; height: 44px; border: 0; border-radius: 10px;
       background: linear-gradient(#e0322b, #9e1712); }
     input.lever:disabled { cursor: not-allowed; }
     .buttons { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 0 18px 14px; }
@@ -117,8 +128,8 @@
       box-shadow: inset 0 -4px 6px rgba(0,0,0,.35); }
     .colour.selected { border-color: #ffd84a; box-shadow: 0 0 12px var(--c), inset 0 -4px 6px rgba(0,0,0,.35); }
     .colour.off { background: repeating-linear-gradient(45deg, #3a3f47 0 6px, #2b3038 6px 12px); }
-    .info { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 0 18px 14px; }
-    .panel { background: #14181d; border-radius: 14px; padding: 12px; min-height: 96px; box-sizing: border-box;
+    .info { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 18px 14px; }
+    .panel { background: #14181d; border-radius: 14px; padding: 12px; box-sizing: border-box;
       box-shadow: inset 0 2px 8px rgba(0,0,0,.6); }
     .battery { display: flex; align-items: center; gap: 10px; }
     .cell { flex: 1; height: 22px; border: 2px solid #59606b; border-radius: 5px; padding: 2px; position: relative; }
@@ -127,11 +138,19 @@
     .charge { height: 100%; border-radius: 2px; background: #3ddc63; width: 0; }
     .big-number { font: 700 22px/1 ui-monospace, Menlo, Consolas, monospace; min-width: 64px; text-align: right; }
     .sub { font-size: 12px; color: #a9b0ba; margin-top: 8px; }
-    .tile { display: flex; align-items: center; gap: 12px; }
-    .pill { width: 30px; height: 64px; border-radius: 13px; display: flex; align-items: flex-end;
-      justify-content: center; padding-bottom: 8px; box-sizing: border-box; flex: none; }
-    .pill svg { width: 20px; height: 20px; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .tile-name { font-weight: 700; font-size: 16px; }
+    .tiles { display: flex; align-items: center; gap: 10px; }
+    .history { flex: 1; display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; }
+    .pill { width: 26px; height: 52px; border-radius: 11px; display: flex; align-items: flex-end;
+      justify-content: center; padding-bottom: 6px; box-sizing: border-box; flex: none; background: #2b313a; }
+    .pill svg { width: 16px; height: 16px; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .history .pill { opacity: .8; }
+    .history .pill.empty { opacity: .35; }
+    .pill.latest { width: 40px; height: 84px; border-radius: 16px; padding-bottom: 10px;
+      box-shadow: 0 0 0 3px #ffd84a, 0 0 16px rgba(255,216,74,.45); margin-left: 4px; }
+    .pill.latest svg { width: 24px; height: 24px; }
+    .latest-info { width: 104px; flex: none; }
+    .tile-name { font-weight: 800; font-size: 18px; }
+    .tile-when { margin-top: 4px; }
     .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px;
       padding: 10px 18px 16px; border-top: 1px solid #2b313a; font-size: 13px; color: #c9ced6; }
     .switch { width: 64px; height: 36px; border-radius: 18px; background: #3a3f47; position: relative; flex: none; }
@@ -227,10 +246,10 @@
           <div class="console">
             <div class="dial">${dial()}<div class="readout"></div></div>
             <div class="throttle">
-              <span class="lbl fwd">FWD</span>
-              <div class="slot"><input class="lever" type="range" min="-100" max="100" step="10" value="0"
+              <button class="step up" aria-label="Faster forward">▲<small>+5</small></button>
+              <div class="slot"><input class="lever" type="range" min="-100" max="100" step="5" value="0"
                 aria-label="Throttle"></div>
-              <span class="lbl rev">REV</span>
+              <button class="step down" aria-label="Slower or reverse">▼<small>−5</small></button>
             </div>
           </div>
           <div class="buttons">
@@ -240,13 +259,17 @@
           <div class="section"><div class="title">HEADLIGHTS</div><div class="colours">${colours}</div></div>
           <div class="info">
             <div class="panel">
+              <div class="title">TILES · LATEST ON THE RIGHT</div>
+              <div class="tiles">
+                <div class="history">${'<div class="pill empty"></div>'.repeat(4)}</div>
+                <div class="pill latest"></div>
+                <div class="latest-info"><div class="tile-name">–</div><div class="sub tile-when"></div></div>
+              </div>
+            </div>
+            <div class="panel">
               <div class="title">BATTERY</div>
               <div class="battery"><div class="cell"><div class="charge"></div></div><div class="big-number pct">–</div></div>
               <div class="sub volts"></div>
-            </div>
-            <div class="panel">
-              <div class="title">LAST TILE</div>
-              <div class="tile"><div class="pill"></div><div><div class="tile-name">–</div><div class="sub tile-when"></div></div></div>
             </div>
           </div>
           <div class="foot"><span>Home Assistant control</span>
@@ -257,20 +280,47 @@
         plate: $('.plate'), conn: $('.led.conn'), batt: $('.led.batt'), asleep: $('.asleep'),
         needle: $('.needle'), value: $('.dial .value'), readout: $('.readout'), lever: $('.lever'),
         stop: $('.stop'), horn: $('.horn'), colours: [...this.shadowRoot.querySelectorAll('.colour')],
-        charge: $('.charge'), pct: $('.pct'), volts: $('.volts'), pill: $('.pill'),
+        charge: $('.charge'), pct: $('.pct'), volts: $('.volts'), pill: $('.pill.latest'),
+        history: [...this.shadowRoot.querySelectorAll('.history .pill')], up: $('.step.up'), down: $('.step.down'),
         tileName: $('.tile-name'), tileWhen: $('.tile-when'), sw: $('.switch'),
       };
       const call = (domain, service, data) => this._hass.callService(domain, service, data);
       const e = () => findEntities(this._hass, this._deviceId);
       const lever = this._el.lever;
+      // Sends the speed while the lever moves: at once, then at most every SEND_MS,
+      // always ending with the latest value.
+      this._pending = null;
+      this._timer = null;
+      const send = (v) => {
+        this._holdUntil = Date.now() + HOLD_MS;
+        this._pending = v;
+        if (this._timer) return;
+        const fire = () => {
+          if (this._pending === null) { this._timer = null; return; }
+          const value = this._pending;
+          this._pending = null;
+          call('number', 'set_value', { entity_id: e().speed, value });
+          this._timer = setTimeout(fire, SEND_MS);
+        };
+        fire();
+      };
+      const setLever = (v) => {
+        v = Math.max(-100, Math.min(100, Math.round(v / STEP) * STEP));
+        lever.value = String(v);
+        this._showSpeed(v);
+        send(v);
+      };
       lever.addEventListener('pointerdown', () => { this._dragging = true; });
-      lever.addEventListener('input', () => { this._showSpeed(Number(lever.value)); });
-      lever.addEventListener('change', () => {
-        this._dragging = false;
-        call('number', 'set_value', { entity_id: e().speed, value: Number(lever.value) });
-      });
+      for (const end of ['pointerup', 'pointercancel']) lever.addEventListener(end, () => { this._dragging = false; });
+      lever.addEventListener('input', () => setLever(Number(lever.value)));
+      lever.addEventListener('change', () => { this._dragging = false; setLever(Number(lever.value)); });
+      this._el.up.addEventListener('click', () => setLever(Number(lever.value) + STEP));
+      this._el.down.addEventListener('click', () => setLever(Number(lever.value) - STEP));
       this._el.stop.addEventListener('click', () => {
+        this._pending = null;
+        this._holdUntil = Date.now() + HOLD_MS;
         lever.value = 0;
+        this._showSpeed(0);
         call('button', 'press', { entity_id: e().stop });
       });
       this._el.horn.addEventListener('click', () => call('button', 'press', { entity_id: e().horn }));
@@ -279,6 +329,58 @@
       }
       this._el.sw.addEventListener('click', () => call('switch', 'toggle', { entity_id: e().control }));
       this._built = true;
+      this._tileLog = new Map();
+      this._loadTileHistory(ents.tile);
+    }
+
+    // The tile event entity's history gives the earlier tiles; live events are added in _update.
+    async _loadTileHistory(entityId) {
+      if (!entityId || !this._hass.callWS) return;
+      try {
+        const result = await this._hass.callWS({
+          type: 'history/history_during_period', entity_ids: [entityId],
+          start_time: new Date(Date.now() - HISTORY_DAYS * 86400000).toISOString(),
+          minimal_response: false, no_attributes: false, significant_changes_only: false,
+        });
+        for (const row of result?.[entityId] || []) this._logTile(row.a?.event_type, row.s);
+        this._renderTiles();
+      } catch (err) {
+        // History is optional: without it the card shows tiles from now on.
+      }
+    }
+
+    _logTile(type, when) {
+      const at = Date.parse(when);
+      if (type && Number.isFinite(at)) this._tileLog.set(at, type);
+    }
+
+    _renderTiles() {
+      const el = this._el;
+      const recent = [...this._tileLog.entries()].sort((a, b) => a[0] - b[0]).slice(-5);
+      const latest = recent.pop();
+      const icon = (type) => {
+        const [, , ink, path] = TILES[type] || TILES.unknown;
+        return `<svg viewBox="0 0 24 24" stroke="${ink}"><path d="${path}"/></svg>`;
+      };
+      const older = Array(4 - recent.length).fill(null).concat(recent);
+      older.forEach((item, i) => {
+        const pill = el.history[i];
+        pill.className = `pill${item ? '' : ' empty'}`;
+        pill.style.background = item ? (TILES[item[1]] || TILES.unknown)[1] : '';
+        pill.innerHTML = item ? icon(item[1]) : '';
+        pill.title = item ? `${(TILES[item[1]] || TILES.unknown)[0]} · ${ago(item[0])}` : '';
+      });
+      if (!latest) {
+        el.tileName.textContent = 'None yet';
+        el.pill.style.background = '#2b313a';
+        el.pill.innerHTML = '';
+        el.tileWhen.textContent = '';
+        return;
+      }
+      el.tileName.textContent = (TILES[latest[1]] || TILES.unknown)[0];
+      el.pill.style.background = (TILES[latest[1]] || TILES.unknown)[1];
+      el.pill.innerHTML = icon(latest[1]);
+      el.tileWhen.textContent = ago(latest[0]);
     }
 
     _showSpeed(v) {
@@ -300,8 +402,8 @@
       const motor = num(hass, ents.motor);
       const speed = motor ?? num(hass, ents.speed) ?? 0;
       const measured = num(hass, ents.measured);
-      if (!this._dragging) {
-        el.lever.value = String(Math.round(speed / 10) * 10);
+      if (!this._dragging && !(Date.now() < (this._holdUntil || 0))) {
+        el.lever.value = String(Math.round(speed / STEP) * STEP);
         this._showSpeed(speed);
       }
       el.readout.textContent = connected
@@ -309,7 +411,7 @@
         : 'OFFLINE';
 
       const enabled = hass.states[ents.control]?.state === 'on';
-      for (const b of [el.lever, el.stop, el.horn, ...el.colours]) b.disabled = !connected;
+      for (const b of [el.lever, el.up, el.down, el.stop, el.horn, ...el.colours]) b.disabled = !connected;
       const light = hass.states[ents.light]?.state;
       for (const b of el.colours) b.classList.toggle('selected', b.dataset.colour === light);
       el.sw.classList.toggle('on', enabled);
@@ -324,14 +426,9 @@
       el.volts.textContent = volts === null ? (low ? 'Low battery' : '') :
         `${(voltsUnit === 'mV' ? volts / 1000 : volts).toFixed(2)} V${low ? ' · low' : ''}`;
 
-      const tile = hass.states[ents.lastTile]?.state;
-      const [name, bg, ink, path] = TILES[tile] || ['None yet', '#2b313a', '#59606b', ''];
-      el.tileName.textContent = name;
-      el.pill.style.background = bg;
-      el.pill.innerHTML = path ? `<svg viewBox="0 0 24 24" stroke="${ink}"><path d="${path}"/></svg>` : '';
-      const fired = hass.states[ents.tile]?.state;
-      const when = fired ? Date.parse(fired) : NaN;
-      el.tileWhen.textContent = Number.isFinite(when) ? ago(when) : '';
+      const fired = hass.states[ents.tile];
+      this._logTile(fired?.attributes?.event_type || hass.states[ents.lastTile]?.state, fired?.state);
+      this._renderTiles();
     }
   }
 
