@@ -58,6 +58,8 @@ MSG_PORT_OUTPUT_FEEDBACK = 0x82
 PROPERTY_BATTERY = 0x06
 # The hub's permanent address. It advertises a new random address at every power-on.
 PROPERTY_PRIMARY_MAC = 0x0D
+PROPERTY_SPEAKER_VOLUME = 0x12  # 0-100 %, the train keeps 50 by default
+PROPERTY_OP_SET = 0x01
 PROPERTY_OP_ENABLE_UPDATES = 0x02
 PROPERTY_OP_REQUEST_UPDATE = 0x05
 PROPERTY_OP_UPDATE = 0x06
@@ -137,6 +139,11 @@ def battery_request() -> bytes:
 
 def hub_property_request(prop: int) -> bytes:
     return _frame(MSG_HUB_PROPERTY, prop, PROPERTY_OP_REQUEST_UPDATE)
+
+
+def speaker_volume(level: int) -> bytes:
+    """Set how loud the train plays the horn and its tile sounds, 0-100 %."""
+    return _frame(MSG_HUB_PROPERTY, PROPERTY_SPEAKER_VOLUME, PROPERTY_OP_SET, max(0, min(100, int(level))))
 
 
 def format_mac(value: bytes) -> str | None:

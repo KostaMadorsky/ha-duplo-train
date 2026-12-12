@@ -17,6 +17,7 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 | `number.<train>_speed` | -100 to 100 %. Negative drives backwards. Shows the motor power the hub reports, so it follows a push by hand (the hub then runs at 69 %) and the tile routines; before the first report it shows the last speed set. |
 | `button.<train>_stop` | Speed 0. |
 | `button.<train>_horn` | Horn. |
+| `number.<train>_volume` | Speaker volume for the horn and the tiles' sounds, 0 to 100 % in 5 % steps (configuration). It's a setting of the train itself, read when Home Assistant connects; trains come set to 50 %. |
 | `select.<train>_light` | Front light colour, or off. Shows the last colour set. |
 | `event.<train>_tile` | Fires once per action tile the train drives over. The event type is the tile; `code` is the reader's raw value. |
 | `sensor.<train>_last_tile` | The last tile read. |
@@ -62,6 +63,8 @@ The hub (advertised system type `0x21`) reports these ports:
 
 There is no speaker port `0x01`: writes to it return error `0x06`.
 
+Hub property `0x12` is the speaker volume, 0 to 100 (`0x32`, 50 %, out of the box): set it with `06 00 01 12 01 <volume>` and read it with `05 00 01 12 05`, which the hub answers with `06 00 01 12 06 <volume>`. It changes how loud the horn and the tiles' sounds are. The hub also offers TI's firmware-update (OAD) service `f000ffc0-0451-4000-b000-000000000000`; the integration never touches it.
+
 Sources: [micschr0/duplo-train-10427-ble2mqtt](https://github.com/micschr0/duplo-train-10427-ble2mqtt) and [stasfeelin/duplo-train](https://github.com/stasfeelin/duplo-train) (both MIT) for the motor, light and horn frames; [codecat's 2025 train notes](https://codecat.io/projects/lego-train/train-2025/) for the TAG port; LEGO's [Wireless Protocol 3.0 specification](https://lego.github.io/lego-ble-wireless-protocol-docs/).
 
 ## Train cab card
@@ -78,12 +81,13 @@ One card controls one train; add a card per train. It shows:
 - a speedometer: the large number is POWER, what the motor is given; SPEED below it is how fast the wheels actually turn (the train's speedometer), which lags behind under load
 - a throttle lever in 5 % steps, with ▲ +5 and ▼ −5 buttons. The speed is sent while the lever moves (at most every 200 ms), so the train speeds up as you drag. The lever follows the train when it's pushed by hand or a tile changes its speed
 - STOP and HORN buttons and the headlight colours
+- a ⚙ button next to the lights at the top, which opens the train's settings: the volume, with − and + buttons in 5 % steps, and TRY, which sounds the horn so you can hear it
 - the last five tiles: the latest on the right, larger, with its name and how long ago it was read underneath, and the four before it to its left, on phones too. Earlier tiles come from the tile event's history (the last 7 days)
 - the battery. The bar and the Battery light at the top are green above 40 %, orange to 21 %, and red at 20 % or a low-voltage alert, when the light blinks
 
 The controls are greyed out while the train is asleep; the **Home Assistant control** switch always works.
 
-![Driving](docs/previews/cab-driving-560.png) ![Asleep](docs/previews/cab-asleep-420.png)
+![Driving](docs/previews/cab-driving-560.png) ![Asleep](docs/previews/cab-asleep-420.png) ![Settings](docs/previews/cab-settings-420.png)
 
 ## Recorded sounds
 

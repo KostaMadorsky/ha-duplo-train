@@ -55,6 +55,14 @@ async def main() -> None:
     assert client.writes == [p.motor(50), p.light("red"), p.horn()], client.writes
     client.writes.clear()
 
+    # Volume: set, then read back; the hub's answer is what counts.
+    await train.async_set_volume(105)
+    assert client.writes == [h("06 00 01 12 01 64"), h("05 00 01 12 05")], client.writes
+    assert train.volume == 100
+    await feed("06 00 01 12 06 32")
+    assert train.volume == 50
+    client.writes.clear()
+
     # Attached ports as the real hub reports them: no discovery traffic.
     await feed(
         "0f 00 04 32 01 29 00 01 00 00 00 01 00 00 00",

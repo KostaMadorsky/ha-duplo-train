@@ -31,7 +31,7 @@
       const domain = id.split('.')[0];
       const cls = hass.states[id]?.attributes?.device_class;
       const key = entry.translation_key;
-      if (domain === 'number') found.speed = id;
+      if (domain === 'number') found[key === 'volume' ? 'volume' : 'speed'] = id;
       else if (domain === 'select') found.light = id;
       else if (domain === 'event') found.tile = id;
       else if (domain === 'switch') found.control = id;
@@ -178,6 +178,25 @@
     .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; border-radius: 50%;
       background: #d9dde3; transition: left .15s; }
     .switch.on { background: #2f9a4f; } .switch.on::after { left: 32px; }
+    .gear { width: 44px; height: 44px; border-radius: 50%; padding: 0; flex: none; background: #2b313a; color: #c9ced6;
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 0 #0b0d10; }
+    .gear svg { width: 24px; height: 24px; }
+    .gear[aria-expanded="true"] { background: #ffd84a; color: #3a2a00; }
+    .gear:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b0d10; }
+    .settings { margin: 0 18px 14px; }
+    .settings[hidden] { display: none; }
+    .settings .title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .try { height: 32px; padding: 0 12px; border-radius: 16px; background: #ffe066; color: #3a2a00;
+      font-weight: 800; font-size: 12px; letter-spacing: .5px; display: flex; align-items: center; gap: 6px; flex: none; }
+    .try svg { width: 16px; height: 16px; }
+    .setting-name { font-weight: 700; font-size: 14px; margin: 4px 0 8px; }
+    .volume-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px 52px; align-items: center; gap: 8px; }
+    .vol-step { width: 40px; height: 40px; border-radius: 12px; background: #2b313a; color: #e9e6df;
+      font-size: 22px; font-weight: 800; line-height: 1; padding: 0; box-shadow: 0 3px 0 #0b0d10; }
+    .vol-step:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #0b0d10; }
+    input.volume { width: 100%; height: 32px; margin: 0; accent-color: #ffd84a; }
+    .vol-value { font: 700 16px/1 ui-monospace, Menlo, Consolas, monospace; text-align: right; }
+    .settings .sub:empty { display: none; }
     .asleep { margin: 0 18px 14px; padding: 10px 12px; border-radius: 10px; background: #2a2f37; color: #ffd84a;
       font-size: 13px; }
     .asleep[hidden] { display: none; }
@@ -185,6 +204,7 @@
   `;
 
   const ICON_HORN = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 10v4h4l5 4V6L7 10H3zm13.5 2A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
+  const ICON_GEAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54a7.3 7.3 0 0 0-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>';
   const ICON_STOP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5h8l3 3v8l-3 3H8l-3-3V8z"/></svg>';
 
   function dial() {
@@ -263,6 +283,19 @@
               <div class="lamp"><span class="led conn"></span>Link</div>
               <div class="lamp"><span class="led batt"></span>Battery</div>
             </div>
+            <button class="gear" aria-label="Settings" aria-expanded="false" title="Settings">${ICON_GEAR}</button>
+          </div>
+          <div class="settings panel" hidden>
+            <div class="title"><span>SETTINGS</span>
+              <button class="try" aria-label="Play the horn to hear the volume">${ICON_HORN}TRY</button></div>
+            <div class="setting-name">Volume</div>
+            <div class="volume-row">
+              <button class="vol-step vol-down" aria-label="Quieter">−</button>
+              <input class="volume" type="range" min="0" max="100" step="5" value="50" aria-label="Volume">
+              <button class="vol-step vol-up" aria-label="Louder">+</button>
+              <span class="vol-value">–</span>
+            </div>
+            <div class="sub settings-note"></div>
           </div>
           <div class="asleep" hidden>Asleep or out of range. Press the button on top of the train to wake it.</div>
           <div class="console">
@@ -305,6 +338,8 @@
         charge: $('.charge'), pct: $('.pct'), volts: $('.volts'), pill: $('.pill.latest'),
         history: [...this.shadowRoot.querySelectorAll('.history .pill')], up: $('.step.up'), down: $('.step.down'),
         tileName: $('.tile-name'), tileWhen: $('.tile-when'), sw: $('.switch'),
+        gear: $('.gear'), settings: $('.settings'), volume: $('.volume'), volValue: $('.vol-value'),
+        volDown: $('.vol-down'), volUp: $('.vol-up'), tryHorn: $('.try'), note: $('.settings-note'),
       };
       const call = (domain, service, data) => this._hass.callService(domain, service, data);
       const e = () => findEntities(this._hass, this._deviceId);
@@ -350,6 +385,27 @@
         b.addEventListener('click', () => call('select', 'select_option', { entity_id: e().light, option: b.dataset.colour }));
       }
       this._el.sw.addEventListener('click', () => call('switch', 'toggle', { entity_id: e().control }));
+      this._el.gear.addEventListener('click', () => {
+        const open = this._el.settings.hidden;
+        this._el.settings.hidden = !open;
+        this._el.gear.setAttribute('aria-expanded', String(open));
+      });
+      // Volume: sent when the slider is let go or a step button is pressed.
+      const vol = this._el.volume;
+      const setVolume = (v) => {
+        v = Math.max(0, Math.min(100, Math.round(v / STEP) * STEP));
+        vol.value = String(v);
+        this._el.volValue.textContent = `${v}%`;
+        this._volHoldUntil = Date.now() + HOLD_MS;
+        call('number', 'set_value', { entity_id: e().volume, value: v });
+      };
+      vol.addEventListener('pointerdown', () => { this._volDragging = true; });
+      for (const end of ['pointerup', 'pointercancel']) vol.addEventListener(end, () => { this._volDragging = false; });
+      vol.addEventListener('input', () => { this._el.volValue.textContent = `${vol.value}%`; });
+      vol.addEventListener('change', () => { this._volDragging = false; setVolume(Number(vol.value)); });
+      this._el.volDown.addEventListener('click', () => setVolume(Number(vol.value) - STEP));
+      this._el.volUp.addEventListener('click', () => setVolume(Number(vol.value) + STEP));
+      this._el.tryHorn.addEventListener('click', () => call('button', 'press', { entity_id: e().horn }));
       this._built = true;
       this._tileLog = new Map();
       this._loadTileHistory(ents.tile);
@@ -443,6 +499,15 @@
       const light = hass.states[ents.light]?.state;
       for (const b of el.colours) b.classList.toggle('selected', b.dataset.colour === light);
       el.sw.classList.toggle('on', enabled);
+
+      const volume = num(hass, ents.volume);
+      for (const b of [el.volume, el.volDown, el.volUp, el.tryHorn]) b.disabled = !connected || !ents.volume;
+      if (!this._volDragging && !(Date.now() < (this._volHoldUntil || 0))) {
+        if (volume !== null) el.volume.value = String(volume);
+        el.volValue.textContent = volume === null ? '–' : `${Math.round(volume)}%`;
+      }
+      el.note.textContent = !ents.volume ? 'Update the DUPLO Train integration to change the volume.'
+        : connected ? '' : 'Wake the train to change its settings.';
       el.sw.setAttribute('aria-checked', String(enabled));
 
       const pct = num(hass, ents.battery);

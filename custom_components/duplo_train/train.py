@@ -75,6 +75,7 @@ class DuploTrain:
         self.low_voltage_alert: bool | None = None
         self.speed_setpoint = 0
         self.light: str | None = None
+        self.volume: int | None = None
         self.measured_speed: int | None = None
         self.motor: int | None = None
         self.voltage: int | None = None
@@ -233,6 +234,7 @@ class DuploTrain:
         for port, mode, delta in p.SUBSCRIPTIONS:
             await self._write(p.input_format_setup(port, mode, delta))
         await self._write(p.hub_property_request(p.PROPERTY_PRIMARY_MAC))
+        await self._write(p.hub_property_request(p.PROPERTY_SPEAKER_VOLUME))
 
     @callback
     def _on_disconnect(self, client: BleakClient) -> None:
@@ -307,6 +309,14 @@ class DuploTrain:
     async def async_horn(self) -> None:
         await self._command(p.horn())
 
+    async def async_set_volume(self, level: int) -> None:
+        level = max(0, min(100, int(level)))
+        await self._command(p.speaker_volume(level))
+        self.volume = level
+        self._notify()
+        # Read it back, so the value shown is the one the train holds.
+        await self._write(p.hub_property_request(p.PROPERTY_SPEAKER_VOLUME))
+
     # Reading -------------------------------------------------------------
 
     def _record(self, direction: str, frame: bytes) -> None:
@@ -339,6 +349,9 @@ class DuploTrain:
                 self.hub_mac = mac
                 if self._on_hub_mac:
                     self._on_hub_mac(mac)
+            elif msg.prop == p.PROPERTY_SPEAKER_VOLUME and msg.value:
+                self.volume = msg.value[0]
+                self._notify()
         elif isinstance(msg, p.HubAlert):
             if msg.alert == p.ALERT_LOW_VOLTAGE:
                 self.low_voltage_alert = msg.active
@@ -393,6 +406,7 @@ class DuploTrain:
             "speed_setpoint": self.speed_setpoint,
             "measured_speed": self.measured_speed,
             "light": self.light,
+            "volume": self.volume,
             "last_tile": self.last_tile,
             "last_tile_code": self.last_tile_code,
             "motor": self.motor,

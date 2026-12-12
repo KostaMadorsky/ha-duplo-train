@@ -64,6 +64,9 @@
     "number": {
       "speed": {
         "name": "Speed"
+      },
+      "volume": {
+        "name": "Volume"
       }
     },
     "select": {

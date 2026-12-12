@@ -63,6 +63,14 @@ class IncomingFrames(unittest.TestCase):
     def test_primary_mac_request(self):
         self.assertEqual(p.hub_property_request(p.PROPERTY_PRIMARY_MAC), bytes.fromhex("05 00 01 0d 05"))
 
+    def test_speaker_volume(self):
+        # Captured from the yellow train: set, then the hub's reply to a read.
+        self.assertEqual(p.speaker_volume(100), bytes.fromhex("06 00 01 12 01 64"))
+        self.assertEqual(p.speaker_volume(150), bytes.fromhex("06 00 01 12 01 64"))
+        self.assertEqual(p.speaker_volume(-5), bytes.fromhex("06 00 01 12 01 00"))
+        msg = p.parse(bytes.fromhex("06 00 01 12 06 32"))
+        self.assertEqual(msg, p.HubProperty(p.PROPERTY_SPEAKER_VOLUME, b"\x32"))
+
     def test_battery(self):
         self.assertEqual(p.parse(h("06 00 01 06 06 4b")), p.Battery(75))
 
