@@ -36,16 +36,16 @@ Measured on a real train on 2026-12-12. The train reads a tile only while it's m
 | Event type | Tile | Set | Code | What the train does by itself |
 |---|---|---|---|---|
 | `lights` | White, light bulb | 10425 tunnel | 1 | White headlights and a sound; pauses about 3 s, then carries on |
-| `stop` | Red, stop sign | 10426 bridge | 21 | Red lights and a sound; backs up a little, then stays stopped |
-| `house` | Coral, house | 10427 | 353 | Stops with a sound and stays stopped |
-| `tree` | Lime, tree | 10427 | 119 | Stops with a sound and stays stopped |
+| `stop` | Red, stop sign | 10426 bridge | 21 | Stops with red lights, backs up about three track pieces, plays a sound, then speeds up and carries on |
+| `house` | Coral, house | 10427 | 353 | Stops with a sound; whether it carries on is unconfirmed |
+| `tree` | Lime, tree | 10427 | 119 | Stops with a sound; whether it carries on is unconfirmed |
 | `star` | Purple, star | 10427, 10428 | 324 | Plays the action chosen in the app (a recording, for example), then carries on |
-| `clock` | Orange, clock | 10428 | 402 | Stops and waits with red lights and a sound |
-| `wrench` | Yellow, wrench | 10428 | 191 | Repair: rocks back and forth, then stays stopped |
+| `clock` | Orange, clock | 10428 | 402 | Stops and waits with red lights and a sound; whether it carries on is unconfirmed |
+| `wrench` | Yellow, wrench | 10428 | 191 | Repair: stops and rocks back and forth; whether it carries on is unconfirmed |
 | `lightning` | Green, lightning | 10428 | 37 | Charging: slows to a stop, pauses about 3 s, then carries on |
 | `water` | Blue, water drop | 10428 | 321 | Wash: rocks back and forth five times, then carries on |
 
-Any other code fires `unknown` with its `code`. The tile routine takes over the motor; an automation can send a new speed afterwards, for example to restart the train after a `stop` tile.
+Any other code fires `unknown` with its `code`. The tile routine takes over the motor; an automation can send a new speed afterwards. "Unconfirmed" rows were seen on a short track that ended before the train could show whether it carries on.
 
 ## Protocol notes
 
