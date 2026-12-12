@@ -2,14 +2,25 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from homeassistant.components import bluetooth
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
 from . import protocol as p
-from .const import CONF_ENABLED, CONF_SYSTEM_TYPE
+from .const import CONF_ENABLED, CONF_SYSTEM_TYPE, DOMAIN
 from .train import DuploTrain
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+CARD_URL = f"/{DOMAIN}/duplo-train-card.js"
+CARD_FILE = Path(__file__).parent / "frontend" / "duplo-train-card.js"
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -22,6 +33,19 @@ PLATFORMS = [
 ]
 
 type DuploConfigEntry = ConfigEntry[DuploTrain]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Serve the cab card and load it on every dashboard."""
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=False)]
+    )
+    manifest = await hass.async_add_executor_job(
+        (Path(__file__).parent / "manifest.json").read_text
+    )
+    # The version in the URL makes browsers fetch the card again after an update.
+    add_extra_js_url(hass, f"{CARD_URL}?v={json.loads(manifest)['version']}")
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DuploConfigEntry) -> bool:

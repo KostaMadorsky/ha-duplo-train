@@ -13,7 +13,7 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 
 | Entity | What it does |
 |---|---|
-| `number.<train>_speed` | -100 to 100 %. Negative drives backwards. Shows the last speed set. |
+| `number.<train>_speed` | -100 to 100 %. Negative drives backwards. Shows the motor power the hub reports, so it follows a push by hand (the hub then runs at 69 %) and the tile routines; before the first report it shows the last speed set. |
 | `button.<train>_stop` | Speed 0. |
 | `button.<train>_horn` | Horn. |
 | `select.<train>_light` | Front light colour, or off. Shows the last colour set. |
@@ -62,6 +62,23 @@ The hub (advertised system type `0x21`) reports these ports:
 There is no speaker port `0x01`: writes to it return error `0x06`.
 
 Sources: [micschr0/duplo-train-10427-ble2mqtt](https://github.com/micschr0/duplo-train-10427-ble2mqtt) and [stasfeelin/duplo-train](https://github.com/stasfeelin/duplo-train) (both MIT) for the motor, light and horn frames; [codecat's 2025 train notes](https://codecat.io/projects/lego-train/train-2025/) for the TAG port; LEGO's [Wireless Protocol 3.0 specification](https://lego.github.io/lego-ble-wireless-protocol-docs/).
+
+## Train cab card
+
+The integration ships a Lovelace card, loaded automatically on every dashboard. Add it from the card picker (**DUPLO train cab**) and choose the train in its editor, or in YAML:
+
+```yaml
+type: custom:duplo-train-card
+device: <device id>
+```
+
+One card controls one train; add a card per train. It shows a speedometer (motor power and wheel speed), a throttle lever, STOP and HORN buttons, the headlight colours, the battery and the last tile. The controls are greyed out while the train is asleep; the **Home Assistant control** switch always works.
+
+![Driving](docs/previews/cab-driving-560.png) ![Asleep](docs/previews/cab-asleep-420.png)
+
+## Recorded sounds
+
+The star tile plays whatever was chosen for it in the LEGO app, including a recording of your voice. Home Assistant can't record or upload sounds yet: the upload isn't documented and hasn't been captured. The other tiles' routines are in the train's firmware and can't be changed.
 
 ## Diagnostics
 

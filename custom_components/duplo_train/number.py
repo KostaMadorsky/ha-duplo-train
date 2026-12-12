@@ -15,7 +15,7 @@ SPEED = NumberEntityDescription(
     translation_key="speed",
     native_min_value=-100,
     native_max_value=100,
-    native_step=10,
+    native_step=1,
     native_unit_of_measurement=PERCENTAGE,
     mode=NumberMode.SLIDER,
 )
@@ -30,10 +30,16 @@ async def async_setup_entry(
 
 
 class DuploSpeed(DuploTrainEntity, NumberEntity):
-    """Negative values drive backwards. The value is the last speed set."""
+    """Negative values drive backwards.
+
+    Shows the power the hub is actually applying, so a push start (+69 %) or a
+    tile routine shows up; falls back to the last speed set.
+    """
 
     @property
     def native_value(self) -> float:
+        if self.train.motor is not None:
+            return self.train.motor
         return self.train.speed_setpoint
 
     async def async_set_native_value(self, value: float) -> None:
