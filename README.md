@@ -77,7 +77,7 @@ One card controls one train; add a card per train. It shows:
 - a speedometer: the large number is POWER, what the motor is given; SPEED below it is how fast the wheels actually turn (the train's speedometer), which lags behind under load
 - a throttle lever in 5 % steps, with ▲ +5 and ▼ −5 buttons. The speed is sent while the lever moves (at most every 200 ms), so the train speeds up as you drag. The lever follows the train when it's pushed by hand or a tile changes its speed
 - STOP and HORN buttons and the headlight colours
-- the last five tiles: the latest on the right, larger, with its name and how long ago it was read underneath, and the four before it to its left (three on a phone-width card). Earlier tiles come from the tile event's history (the last 7 days)
+- the last five tiles: the latest on the right, larger, with its name and how long ago it was read underneath, and the four before it to its left, on phones too. Earlier tiles come from the tile event's history (the last 7 days)
 - the battery The controls are greyed out while the train is asleep; the **Home Assistant control** switch always works.
 
 ![Driving](docs/previews/cab-driving-560.png) ![Asleep](docs/previews/cab-asleep-420.png)

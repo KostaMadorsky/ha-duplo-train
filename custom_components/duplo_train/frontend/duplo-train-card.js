@@ -132,19 +132,19 @@
       box-shadow: inset 0 -4px 6px rgba(0,0,0,.35); }
     .colour.selected { border-color: #ffd84a; box-shadow: 0 0 12px var(--c), inset 0 -4px 6px rgba(0,0,0,.35); }
     .colour.off { background: repeating-linear-gradient(45deg, #3a3f47 0 6px, #2b3038 6px 12px); }
-    .info { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 0 18px 14px; }
+    .info { display: grid; grid-template-columns: minmax(186px, 1fr) minmax(0, 1fr); gap: 12px; padding: 0 18px 14px; }
     .panel { background: #14181d; border-radius: 14px; padding: 12px; box-sizing: border-box;
       box-shadow: inset 0 2px 8px rgba(0,0,0,.6); }
-    .battery { display: flex; flex-direction: column; gap: 10px; padding-right: 6px; }
-    .cell { height: 18px; max-width: 150px; border: 2px solid #59606b; border-radius: 5px; padding: 2px; position: relative; }
-    .cell::after { content: ''; position: absolute; right: -6px; top: 5px; width: 4px; height: 8px;
+    .battery { display: flex; flex-direction: column; gap: 10px; }
+    .cell { height: 30px; margin-right: 6px; border: 2px solid #59606b; border-radius: 5px; padding: 2px; position: relative; }
+    .cell::after { content: ''; position: absolute; right: -8px; top: 8px; width: 5px; height: 12px;
       background: #59606b; border-radius: 0 2px 2px 0; }
     .charge { height: 100%; border-radius: 2px; background: #3ddc63; width: 0; }
     .big-number { font: 700 24px/1 ui-monospace, Menlo, Consolas, monospace; }
     .sub { font-size: 12px; color: #a9b0ba; margin-top: 8px; }
     .tiles-panel { container-type: inline-size; }
     .tiles { display: flex; align-items: center; justify-content: center; gap: 8px; }
-    @container (max-width: 160px) { .history .pill:first-child { display: none; } }
+    @container (max-width: 154px) { .history .pill:first-child { display: none; } }
     .history { display: flex; justify-content: flex-end; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
     .pill { width: 22px; height: 50px; border-radius: 10px; display: flex; align-items: flex-end;
       justify-content: center; padding-bottom: 6px; box-sizing: border-box; flex: none; background: #2b313a; }
