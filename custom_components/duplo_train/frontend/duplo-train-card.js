@@ -187,7 +187,8 @@
       <text x="173" y="160" fill="#3ddc63" font-size="12" font-weight="700" text-anchor="middle">FWD</text>
       <g class="needle"><line x1="100" y1="100" x2="100" y2="30" stroke="#ff3030" stroke-width="4" stroke-linecap="round"/></g>
       <circle cx="100" cy="100" r="9" fill="#d9b56a"/>
-      <text class="value" x="100" y="132" fill="#e9e6df" font-size="20" font-weight="700" text-anchor="middle">0%</text>
+      <text class="value" x="100" y="130" fill="#e9e6df" font-size="20" font-weight="700" text-anchor="middle">0%</text>
+      <text x="100" y="145" fill="#a9b0ba" font-size="9" font-weight="700" letter-spacing="1.5" text-anchor="middle">POWER</text>
     </svg>`;
   }
 
@@ -411,7 +412,7 @@
       // POWER: what the motor is given. SPEED: what the wheels actually do (the train's speedometer).
       const signed = (v) => (v === null ? '–' : `${v > 0 ? '+' : ''}${Math.round(v)}%`);
       el.readout.innerHTML = connected
-        ? `<span title="Power the motor is given">POWER ${signed(speed)}</span><span title="How fast the wheels turn">SPEED ${signed(measured)}</span>`
+        ? `<span title="How fast the wheels actually turn">SPEED ${signed(measured)}</span>`
         : '<span>OFFLINE</span>';
 
       const enabled = hass.states[ents.control]?.state === 'on';
