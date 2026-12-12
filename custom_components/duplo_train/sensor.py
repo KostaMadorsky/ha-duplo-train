@@ -1,4 +1,4 @@
-"""Battery, measured speed and last tile for the DUPLO train."""
+"""Battery, voltage, speed, motor and last tile for the DUPLO train."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfElectricPotential
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -39,8 +39,27 @@ SENSORS = [
         keep_last=True,
     ),
     DuploSensorDescription(
+        key="voltage",
+        device_class=SensorDeviceClass.VOLTAGE,
+        native_unit_of_measurement=UnitOfElectricPotential.MILLIVOLT,
+        suggested_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        suggested_display_precision=2,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda t: t.voltage,
+    ),
+    DuploSensorDescription(
+        key="motor",
+        translation_key="motor",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda t: t.motor,
+    ),
+    DuploSensorDescription(
         key="measured_speed",
         translation_key="measured_speed",
+        native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         value=lambda t: t.measured_speed,
     ),

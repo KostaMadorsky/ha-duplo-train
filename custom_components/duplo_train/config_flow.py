@@ -29,7 +29,8 @@ def _is_train(info: BluetoothServiceInfoBleak) -> bool:
 
 
 def _title(info: BluetoothServiceInfoBleak) -> str:
-    name = info.name if info.name and info.name.replace("-", ":") != info.address else "DUPLO Train"
+    raw = (info.name or "").strip()  # the hub pads its name with spaces
+    name = raw if raw and raw.replace("-", ":") != info.address else "DUPLO Train"
     # Two trains usually advertise the same name, so add the end of the address.
     return f"{name} {info.address[-5:].replace(':', '')}"
 

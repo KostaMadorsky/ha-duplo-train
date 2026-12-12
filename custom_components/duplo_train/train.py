@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 import logging
 import time
@@ -41,21 +41,10 @@ _LOGGER = logging.getLogger(__name__)
 
 @dataclass
 class PortState:
-    """What the hub told us about one of its ports."""
+    """A port the hub reported as attached, and its last value."""
 
     device_type: int | None = None
-    mode_count: int = 0
-    input_modes: int = 0
-    output_modes: int = 0
-    mode_names: dict[int, str] = field(default_factory=dict)
-    kind: str | None = None
-    mode: int | None = None
     last_value: str | None = None
-
-    @property
-    def names_complete(self) -> bool:
-        wanted = {m for m in range(self.mode_count) if self.input_modes >> m & 1}
-        return bool(wanted) and wanted <= self.mode_names.keys()
 
 
 class DuploTrain:
@@ -81,8 +70,10 @@ class DuploTrain:
         self.speed_setpoint = 0
         self.light: str | None = None
         self.measured_speed: int | None = None
+        self.motor: int | None = None
+        self.voltage: int | None = None
         self.last_tile: str | None = None
-        self.last_tile_value: int | None = None
+        self.last_tile_code: int | None = None
         self.ports: dict[int, PortState] = {}
 
         self._client: BleakClient | None = None
@@ -91,7 +82,7 @@ class DuploTrain:
         self._last_attempt = 0.0
         self._connect_task: asyncio.Task | None = None
         self._listeners: list[Callable[[], None]] = []
-        self._tile_listeners: list[Callable[[str, int], None]] = []
+        self._tile_listeners: list[Callable[[str, int | None], None]] = []
         self._tiles = p.TileTracker()
         self._frames: deque[tuple[datetime, str, str]] = deque(maxlen=FRAME_HISTORY)
         self._shutdown = False
@@ -105,7 +96,7 @@ class DuploTrain:
 
     @callback
     def async_add_tile_listener(
-        self, handler: Callable[[str, int], None]
+        self, handler: Callable[[str, int | None], None]
     ) -> Callable[[], None]:
         self._tile_listeners.append(handler)
         return lambda: self._tile_listeners.remove(handler)
@@ -117,6 +108,9 @@ class DuploTrain:
 
     @property
     def moving(self) -> bool:
+        """The hub reports its own motor power, including tile routines."""
+        if self.motor is not None:
+            return self.motor != 0
         if self.measured_speed is not None:
             return self.measured_speed != 0
         return self.speed_setpoint != 0
@@ -228,6 +222,10 @@ class DuploTrain:
         await self._write(p.battery_request())
         await self._write(p.low_voltage_alert_enable())
         await self._write(p.low_voltage_alert_request())
+        # Fixed subscriptions: the tile reader reports itself as output-only, so
+        # port discovery would never subscribe to it.
+        for port, mode, delta in p.SUBSCRIPTIONS:
+            await self._write(p.input_format_setup(port, mode, delta))
 
     @callback
     def _on_disconnect(self, client: BleakClient) -> None:
@@ -237,6 +235,7 @@ class DuploTrain:
         self._client = None
         self.connected = False
         self.measured_speed = None
+        self.motor = None
         self.speed_setpoint = 0
         self._notify()
 
@@ -301,9 +300,6 @@ class DuploTrain:
     async def async_horn(self) -> None:
         await self._command(p.horn())
 
-    async def async_play_sound(self, name: str) -> None:
-        await self._command(p.sound(name))
-
     # Reading -------------------------------------------------------------
 
     def _record(self, direction: str, frame: bytes) -> None:
@@ -340,20 +336,6 @@ class DuploTrain:
                 self.ports.pop(msg.port, None)
             else:
                 self.ports[msg.port] = PortState(device_type=msg.device_type)
-                self._send_soon(p.port_info_request(msg.port))
-        elif isinstance(msg, p.PortInfo):
-            port = self.ports.setdefault(msg.port, PortState())
-            port.mode_count = msg.mode_count
-            port.input_modes = msg.input_modes
-            port.output_modes = msg.output_modes
-            for mode in range(msg.mode_count):
-                if msg.input_modes >> mode & 1:
-                    self._send_soon(p.port_mode_name_request(msg.port, mode))
-        elif isinstance(msg, p.PortModeName):
-            port = self.ports.setdefault(msg.port, PortState())
-            port.mode_names[msg.mode] = msg.name
-            if port.kind is None and port.names_complete:
-                self._subscribe(msg.port, port)
         elif isinstance(msg, p.PortValue):
             self._on_port_value(msg)
         elif isinstance(msg, p.HubAction):
@@ -365,33 +347,26 @@ class DuploTrain:
                 self.name, msg.command, msg.code,
             )
 
-    def _subscribe(self, port_id: int, port: PortState) -> None:
-        choice = p.choose_subscription(port.mode_names)
-        _LOGGER.debug(
-            "%s: port 0x%02x type %s modes %s -> %s",
-            self.name, port_id, port.device_type, port.mode_names, choice,
-        )
-        if choice is None:
-            return
-        port.kind, port.mode = choice
-        self._send_soon(p.input_format_setup(port_id, port.mode))
-
     def _on_port_value(self, msg: p.PortValue) -> None:
-        port = self.ports.get(msg.port)
-        if port is None:
-            return
-        port.last_value = msg.raw.hex(" ")
-        if port.kind == "speed":
-            self.measured_speed = p.decode_signed(msg.raw)
-            self._notify()
-        elif port.kind == "tile" and msg.raw:
-            value = msg.raw[0]
-            if (colour := self._tiles.update(value)) is not None:
-                self.last_tile = colour
-                self.last_tile_value = value
+        self.ports.setdefault(msg.port, PortState()).last_value = msg.raw.hex(" ")
+        if msg.port == p.PORT_TAG:
+            code = p.decode_unsigned(msg.raw)
+            if (name := self._tiles.update(code)) is not None:
+                self.last_tile = name
+                self.last_tile_code = code
+                _LOGGER.debug("%s: tile %s (code %s)", self.name, name, code)
                 for handler in list(self._tile_listeners):
-                    handler(colour, value)
+                    handler(name, code)
                 self._notify()
+        elif msg.port == p.PORT_SPEEDOMETER:
+            self.measured_speed = p.decode_signed(msg.raw[:1])
+            self._notify()
+        elif msg.port == p.PORT_VOLTAGE:
+            self.voltage = p.decode_unsigned(msg.raw[:2])
+            self._notify()
+        elif msg.port == p.PORT_MULTI and (motor := p.motor_event(msg.raw)) is not None:
+            self.motor = motor
+            self._notify()
 
     # Diagnostics ---------------------------------------------------------
 
@@ -407,15 +382,12 @@ class DuploTrain:
             "measured_speed": self.measured_speed,
             "light": self.light,
             "last_tile": self.last_tile,
-            "last_tile_value": self.last_tile_value,
+            "last_tile_code": self.last_tile_code,
+            "motor": self.motor,
+            "voltage_mv": self.voltage,
             "ports": {
                 f"0x{port_id:02x}": {
                     "device_type": None if s.device_type is None else f"0x{s.device_type:04x}",
-                    "mode_count": s.mode_count,
-                    "input_modes": f"{s.input_modes:#06x}",
-                    "output_modes": f"{s.output_modes:#06x}",
-                    "mode_names": s.mode_names,
-                    "subscribed": s.kind and {"kind": s.kind, "mode": s.mode},
                     "last_value": s.last_value,
                 }
                 for port_id, s in sorted(self.ports.items())

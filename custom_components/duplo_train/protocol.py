@@ -2,9 +2,10 @@
 
 Pure Python with no Home Assistant imports, so it can be unit tested on its own.
 
-Frame values come from two working open-source controllers for set 10427
-(micschr0/duplo-train-10427-ble2mqtt and stasfeelin/duplo-train, both MIT) and
-from LEGO's LWP3 specification for port information and input subscriptions.
+Motor, light and horn frames come from two working open-source controllers for
+set 10427 (micschr0/duplo-train-10427-ble2mqtt and stasfeelin/duplo-train, both
+MIT). The port map and tile codes were read from a real 10427/10428-generation
+hub (system type 0x21) on 2026-12-12.
 """
 
 from __future__ import annotations
@@ -23,9 +24,21 @@ SYSTEM_TYPE_MODELS = {
     0x21: "DUPLO Interactive Train (10427/10428)",
 }
 
-PORT_SPEAKER = 0x01
-PORT_MOTOR = 0x32
-PORT_MULTI = 0x34  # LED and horn
+# The hub's ports, as it reported them. It has no speaker port: sounds other
+# than the horn are rejected with error 0x06.
+PORT_MOTOR = 0x32  # POWER, SPEED (output)
+PORT_TAG = 0x33  # tile reader; reports itself as output-only but delivers TAG values
+PORT_MULTI = 0x34  # LED and horn commands; EVENTS input mode 1
+PORT_VOLTAGE = 0x35  # VLT L (mode 0), millivolts
+PORT_SPEEDOMETER = 0x36  # SPEED (mode 0), int8 percent
+
+# (port, mode, delta) subscriptions sent after connecting.
+SUBSCRIPTIONS = [
+    (PORT_TAG, 0, 1),
+    (PORT_MULTI, 1, 1),
+    (PORT_SPEEDOMETER, 0, 1),
+    (PORT_VOLTAGE, 0, 20),
+]
 
 MSG_HUB_PROPERTY = 0x01
 MSG_HUB_ACTION = 0x02
@@ -69,32 +82,21 @@ LIGHT_COLOURS: dict[str, int] = {
     "dark_blue": 0x0F,
 }
 
-# Speaker sound ids. Horn, steam and brake are confirmed on 10427; the other two
-# come from the older DUPLO train and are unverified on the new hub.
-SOUNDS: dict[str, int] = {
-    "brake": 3,
-    "station_departure": 5,
-    "water_refill": 7,
-    "horn": 9,
-    "steam": 10,
+# Codes the tile reader (port 0x33) reports for each action tile, measured on
+# 2026-12-12. 0 means nothing read yet.
+TILE_CODES: dict[int, str] = {
+    1: "lights",  # white, light bulb (10425 tunnel set)
+    21: "stop",  # red, stop sign (10426 bridge set)
+    353: "house",  # coral (10427)
+    119: "tree",  # lime (10427)
+    324: "star",  # lavender (10427, 10428)
+    402: "clock",  # orange (10428)
+    191: "wrench",  # yellow (10428)
+    37: "lightning",  # green (10428)
+    321: "water",  # blue, water drop (10428)
 }
-
-# LEGO's standard colour indices, used by its colour sensors.
-LEGO_COLOURS: dict[int, str] = {
-    0: "black",
-    1: "pink",
-    2: "purple",
-    3: "blue",
-    4: "light_blue",
-    5: "cyan",
-    6: "green",
-    7: "yellow",
-    8: "orange",
-    9: "red",
-    10: "white",
-}
-NO_COLOUR = 0xFF
-TILE_EVENT_TYPES = [*LEGO_COLOURS.values(), "other"]
+TILE_UNKNOWN = "unknown"
+TILE_EVENT_TYPES = [*TILE_CODES.values(), TILE_UNKNOWN]
 
 
 def _frame(*body: int) -> bytes:
@@ -121,11 +123,6 @@ def horn() -> bytes:
     return _frame(
         MSG_PORT_OUTPUT_COMMAND, PORT_MULTI, 0x11, 0x51, 0x01, 0x07, 0x01, 0x00, 0x00
     )
-
-
-def sound(name: str) -> bytes:
-    """Play a built-in sound (a key of SOUNDS) on the speaker port."""
-    return _frame(MSG_PORT_OUTPUT_COMMAND, PORT_SPEAKER, 0x11, 0x51, 0x01, SOUNDS[name])
 
 
 def battery_enable_updates() -> bytes:
@@ -286,6 +283,14 @@ def parse(data: bytes) -> Message:
     return Unknown(kind, data)
 
 
+def decode_unsigned(raw: bytes) -> int | None:
+    """First dataset of a port value as a little-endian unsigned integer."""
+    if not raw:
+        return None
+    size = 4 if len(raw) >= 4 else 2 if len(raw) >= 2 else 1
+    return int.from_bytes(raw[:size], "little")
+
+
 def decode_signed(raw: bytes) -> int | None:
     """First dataset of a port value as a little-endian signed integer."""
     if not raw:
@@ -294,22 +299,13 @@ def decode_signed(raw: bytes) -> int | None:
     return int.from_bytes(raw[:size], "little", signed=True)
 
 
-def choose_subscription(mode_names: dict[int, str]) -> tuple[str, int] | None:
-    """Pick which input mode of a port to subscribe to, from its mode names.
+def motor_event(raw: bytes) -> int | None:
+    """The hub's own motor power from an EVENTS value on port 0x34, -100..100.
 
-    Returns ("tile", mode) for the colour sensor, preferring a tag mode, which
-    reports the action tiles, or ("speed", mode) for the speedometer.
+    Values are opcode 0xA001 then 100 + power, e.g. 01 a0 a9 00 is +69.
     """
-    names = {mode: name.strip().upper() for mode, name in sorted(mode_names.items())}
-    for mode, name in names.items():
-        if "TAG" in name:
-            return ("tile", mode)
-    for mode, name in names.items():
-        if name.startswith(("COLOR", "COLOUR", "COL ")):
-            return ("tile", mode)
-    for mode, name in names.items():
-        if name.startswith(("SPEED", "SPD")):
-            return ("speed", mode)
+    if len(raw) >= 4 and raw[0] == 0x01 and raw[1] == 0xA0:
+        return int.from_bytes(raw[2:4], "little") - 100
     return None
 
 
@@ -325,16 +321,20 @@ def is_duplo(system: int | None) -> bool:
 
 
 class TileTracker:
-    """Turns a stream of colour readings into one event per tile."""
+    """Turns tile-reader values into one event per tile.
+
+    The reader holds the last code and reports only when it changes, so the
+    same tile twice in a row gives one event.
+    """
 
     def __init__(self) -> None:
         self._last: int | None = None
 
-    def update(self, value: int | None) -> str | None:
-        """Return the tile's colour name when a new tile is read, else None."""
-        if value == self._last:
+    def update(self, code: int | None) -> str | None:
+        """Return the tile's name when a new tile is read, else None."""
+        if code == self._last:
             return None
-        self._last = value
-        if value is None or value == NO_COLOUR:
+        self._last = code
+        if not code:
             return None
-        return LEGO_COLOURS.get(value, "other")
+        return TILE_CODES.get(code, TILE_UNKNOWN)

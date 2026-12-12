@@ -1,4 +1,4 @@
-"""Fires when the train drives over a coloured action tile."""
+"""Fires when the train drives over an action tile."""
 
 from __future__ import annotations
 
@@ -26,7 +26,10 @@ async def async_setup_entry(
 
 
 class DuploTileEvent(DuploTrainEntity, EventEntity):
-    """Event type is the tile colour; `value` is the raw reading."""
+    """Event type is the tile; `code` is the reader's raw value.
+
+    The reader reports only changes, so the same tile twice in a row fires once.
+    """
 
     _always_available = True
 
@@ -35,6 +38,6 @@ class DuploTileEvent(DuploTrainEntity, EventEntity):
         self.async_on_remove(self.train.async_add_tile_listener(self._on_tile))
 
     @callback
-    def _on_tile(self, colour: str, value: int) -> None:
-        self._trigger_event(colour, {"value": value})
+    def _on_tile(self, tile: str, code: int | None) -> None:
+        self._trigger_event(tile, {"code": code})
         self.async_write_ha_state()

@@ -38,11 +38,6 @@ class OutgoingFrames(unittest.TestCase):
     def test_horn(self):
         self.assertEqual(p.horn(), h("0b 00 81 34 11 51 01 07 01 00 00"))
 
-    def test_sound(self):
-        self.assertEqual(p.sound("horn"), h("08 00 81 01 11 51 01 09"))
-        self.assertEqual(p.sound("steam"), h("08 00 81 01 11 51 01 0a"))
-        self.assertEqual(p.sound("brake"), h("08 00 81 01 11 51 01 03"))
-
     def test_battery(self):
         self.assertEqual(p.battery_request(), h("05 00 01 06 05"))
         self.assertEqual(p.battery_enable_updates(), h("05 00 01 06 02"))
@@ -111,24 +106,40 @@ class Discovery(unittest.TestCase):
         self.assertFalse(p.is_duplo(0x80))  # Technic hub
         self.assertFalse(p.is_duplo(0x41))  # Powered Up hub
 
-    def test_choose_subscription(self):
-        self.assertEqual(
-            p.choose_subscription({0: "COLOR", 1: "C TAG", 2: "REFLT", 3: "RGB I"}),
-            ("tile", 1),
-        )
-        self.assertEqual(p.choose_subscription({0: "COLOR", 2: "REFLT"}), ("tile", 0))
-        self.assertEqual(p.choose_subscription({0: "SPEED", 1: "COUNT"}), ("speed", 0))
-        self.assertIsNone(p.choose_subscription({0: "VLT L", 1: "VLT S"}))
 
 
 class Tiles(unittest.TestCase):
+    def test_codes_measured_on_the_train(self):
+        self.assertEqual(
+            p.TILE_CODES,
+            {1: "lights", 21: "stop", 353: "house", 119: "tree", 324: "star",
+             402: "clock", 191: "wrench", 37: "lightning", 321: "water"},
+        )
+
+    def test_real_tag_frames(self):
+        # Frames captured from the train, 2026-12-12.
+        codes = [p.decode_unsigned(p.parse(h(x)).raw) for x in (
+            "06 00 45 33 01 00", "06 00 45 33 15 00", "06 00 45 33 61 01",
+            "06 00 45 33 77 00", "06 00 45 33 44 01", "06 00 45 33 92 01",
+            "06 00 45 33 bf 00", "06 00 45 33 25 00", "06 00 45 33 41 01",
+        )]
+        self.assertEqual(
+            [p.TILE_CODES[c] for c in codes],
+            ["lights", "stop", "house", "tree", "star", "clock", "wrench", "lightning", "water"],
+        )
+
     def test_one_event_per_tile(self):
         t = p.TileTracker()
-        readings = [0xFF, 9, 9, 9, 0xFF, 0xFF, 6, 6, 3, 9, 42]
-        events = [t.update(v) for v in readings]
-        self.assertEqual(
-            [e for e in events if e], ["red", "green", "blue", "red", "other"]
-        )
+        events = [t.update(v) for v in [0, 21, 21, 353, 353, 999, 21]]
+        self.assertEqual([e for e in events if e], ["stop", "house", "unknown", "stop"])
+
+
+class Events(unittest.TestCase):
+    def test_motor_event(self):
+        self.assertEqual(p.motor_event(h("01 a0 a9 00")), 69)
+        self.assertEqual(p.motor_event(h("01 a0 64 00")), 0)
+        self.assertEqual(p.motor_event(h("01 a0 1f 00")), -69)
+        self.assertIsNone(p.motor_event(h("00 00 00 00")))
 
 
 if __name__ == "__main__":

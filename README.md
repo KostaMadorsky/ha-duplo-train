@@ -1,12 +1,12 @@
 # LEGO DUPLO Train for Home Assistant
 
-A custom integration for the Bluetooth DUPLO interactive trains (10427 Interactive Adventure Train, 10428 Big Interactive Community Train). It connects through Home Assistant's Bluetooth stack, so any ESPHome Bluetooth proxy with active connections can reach the train, and the connection follows the train between proxies.
+A custom integration for the Bluetooth DUPLO interactive trains (10427 Interactive Adventure Train, 10428 Big Interactive Community Train) and their action tiles. It connects through Home Assistant's Bluetooth stack, so any ESPHome Bluetooth proxy with active connections can reach the train, and the connection follows the train between proxies. Add as many trains as you like: each is its own device.
 
 ## How it works
 
-- **Discovery.** Home Assistant discovers a train when it's awake and advertising. Each train is its own config entry and device.
+- **Discovery.** Home Assistant discovers a train when it's awake and advertising.
 - **Connection.** While its **Home Assistant control** switch is on, the integration connects whenever the train advertises: after it's switched on or woken with the button on top. It stays connected until the train goes to sleep, then reconnects the next time it wakes.
-- **Bonding.** The 2024+ hub ignores every command until the Bluetooth link is bonded. The integration calls `pair()` after each connection. ESPHome proxies support this when `bluetooth_proxy: active: true` is set. The bond is stored on the proxy, so the first connection through each proxy takes a few seconds longer.
+- **Bonding.** The hub ignores every command until the Bluetooth link is bonded. The integration calls `pair()` after each connection. ESPHome proxies support this when `bluetooth_proxy: active: true` is set. The bond is stored on the proxy, so the first connection through each proxy takes a few seconds longer.
 - **The LEGO app.** The train accepts one connection at a time. To use the app, turn **Home Assistant control** off first.
 
 ## Entities
@@ -15,45 +15,63 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 |---|---|
 | `number.<train>_speed` | -100 to 100 %. Negative drives backwards. Shows the last speed set. |
 | `button.<train>_stop` | Speed 0. |
-| `button.<train>_horn` | Horn, through the LED/horn port the official app uses. |
-| `button.<train>_steam`, `_brake`, `_station_departure`, `_water_refill` | Built-in sounds. |
+| `button.<train>_horn` | Horn. |
 | `select.<train>_light` | Front light colour, or off. Shows the last colour set. |
+| `event.<train>_tile` | Fires once per action tile the train drives over. The event type is the tile; `code` is the reader's raw value. |
+| `sensor.<train>_last_tile` | The last tile read. |
 | `sensor.<train>_battery` | Battery %, pushed by the train. Readings taken while it's moving are ignored, because the voltage sags under load. Keeps the last reading while the train sleeps and across restarts. |
 | `binary_sensor.<train>_battery_low` | On when the hub raises its own low-voltage alert, or the battery is at 20 % or less. |
-| `sensor.<train>_measured_speed` | The speedometer's raw reading, once the hub offers a `SPEED` mode. |
-| `event.<train>_tile` | Fires once per coloured action tile the train drives over. The event type is the colour; `value` is the raw reading. |
-| `sensor.<train>_last_tile` | The last tile's colour. |
+| `sensor.<train>_voltage` | Battery voltage (diagnostic). |
+| `sensor.<train>_motor` | The motor power the hub is applying, including its own tile routines (diagnostic). |
+| `sensor.<train>_measured_speed` | The speedometer, -100 to 100 %. |
 | `binary_sensor.<train>_connectivity` | Whether Home Assistant is connected. |
 | `switch.<train>_home_assistant_control` | Off disconnects and stops reconnecting. |
 
-The controls are unavailable while the train isn't connected. Add as many trains as you like: each is its own device.
+The controls are unavailable while the train isn't connected. The hub has no speaker port, so the only sound Home Assistant can play is the horn; the train plays its other sounds itself for each tile.
 
-## Colour tiles
+## Action tiles
 
-No public project has decoded the new hub's colour sensor yet. The integration finds it at runtime:
+Measured on a real train on 2026-12-12. The train reads a tile only while it's moving, and reports a new code only when it changes, so the same tile twice in a row fires one event.
 
-1. When it connects, it asks the hub for each attached port's modes and their names.
-2. It subscribes to the port mode whose name contains `TAG`. If there isn't one, it uses a mode named `COLOR`. It subscribes to `SPEED` for the speedometer.
-3. It maps readings with LEGO's standard colour indices (3 blue, 6 green, 7 yellow, 9 red, 10 white, 255 none).
+| Event type | Tile | Set | Code | What the train does by itself |
+|---|---|---|---|---|
+| `lights` | White, light bulb | 10425 tunnel | 1 | White headlights and a sound; pauses about 3 s, then carries on |
+| `stop` | Red, stop sign | 10426 bridge | 21 | Red lights and a sound; backs up a little, then stays stopped |
+| `house` | Coral, house | 10427 | 353 | Stops with a sound and stays stopped |
+| `tree` | Lime, tree | 10427 | 119 | Stops with a sound and stays stopped |
+| `star` | Purple, star | 10427, 10428 | 324 | Plays the action chosen in the app (a recording, for example), then carries on |
+| `clock` | Orange, clock | 10428 | 402 | Stops and waits with red lights and a sound |
+| `wrench` | Yellow, wrench | 10428 | 191 | Repair: rocks back and forth, then stays stopped |
+| `lightning` | Green, lightning | 10428 | 37 | Charging: slows to a stop, pauses about 3 s, then carries on |
+| `water` | Blue, water drop | 10428 | 321 | Wash: rocks back and forth five times, then carries on |
 
-To check or fix the mapping, drive over each tile and then download the device's diagnostics. They include every port and mode name, what was subscribed, each port's last value, and the last 200 frames in both directions. Debug logging shows the same frames live:
+Any other code fires `unknown` with its `code`. The tile routine takes over the motor; an automation can send a new speed afterwards, for example to restart the train after a `stop` tile.
+
+## Protocol notes
+
+The hub (advertised system type `0x21`) reports these ports:
+
+| Port | Type | Modes | Use |
+|---|---|---|---|
+| `0x32` | `0x29` | POWER, SPEED | Drive motor: `08 00 81 32 11 51 00 <int8>` |
+| `0x33` | `0x5B` | TAG | Tile reader. Reports itself as output-only, but subscribing to mode 0 delivers a u16 code per tile |
+| `0x34` | `0x5A` | VERS, EVENTS, DEBUG | LED (`0b 00 81 34 11 51 01 04 01 <colour> 00`) and horn (`… 07 01 00 00`). EVENTS (mode 1) reports `01 a0 <100 + motor power>` |
+| `0x35` | `0x14` | VLT L, VLT S | Battery voltage in mV |
+| `0x36` | `0x2C` | SPEED, COUNT, VELO | Speedometer, int8 % |
+
+There is no speaker port `0x01`: writes to it return error `0x06`.
+
+Sources: [micschr0/duplo-train-10427-ble2mqtt](https://github.com/micschr0/duplo-train-10427-ble2mqtt) and [stasfeelin/duplo-train](https://github.com/stasfeelin/duplo-train) (both MIT) for the motor, light and horn frames; [codecat's 2025 train notes](https://codecat.io/projects/lego-train/train-2025/) for the TAG port; LEGO's [Wireless Protocol 3.0 specification](https://lego.github.io/lego-ble-wireless-protocol-docs/).
+
+## Diagnostics
+
+The device's diagnostics download includes the attached ports and their last values, and the last 200 frames in both directions. Debug logging shows the same frames live:
 
 ```yaml
 logger:
   logs:
     custom_components.duplo_train: debug
 ```
-
-## Protocol status
-
-| Feature | Status |
-|---|---|
-| Motor, LED colours, horn on port 0x34, battery | Byte-identical to two working 10427 controllers |
-| Sounds on speaker port 0x01 (steam and brake ids from the 10427 bridge; station departure and water refill from the older train) | Unverified on the new hub |
-| Colour tiles, speedometer | Discovered from mode names at runtime; unverified |
-| 10428 | Expected to use the same hub as 10427; unverified |
-
-Sources: [micschr0/duplo-train-10427-ble2mqtt](https://github.com/micschr0/duplo-train-10427-ble2mqtt) and [stasfeelin/duplo-train](https://github.com/stasfeelin/duplo-train) (both MIT), and LEGO's [Wireless Protocol 3.0 specification](https://lego.github.io/lego-ble-wireless-protocol-docs/).
 
 ## Install
 
@@ -67,4 +85,4 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD:/repo" -w /tmp --entrypoint python \
   ghcr.io/home-assistant/home-assistant:2026.11.0 /repo/tests/ha/sim_train.py
 ```
 
-The first runs the frame and parser tests. The second drives the connection logic with a fake Bluetooth client inside the Home Assistant image.
+The first runs the frame and parser tests. The second drives the connection logic with frames captured from a real train, inside the Home Assistant image.

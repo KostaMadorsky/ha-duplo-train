@@ -30,18 +30,6 @@
       },
       "horn": {
         "name": "Horn"
-      },
-      "sound_steam": {
-        "name": "Steam"
-      },
-      "sound_brake": {
-        "name": "Brake"
-      },
-      "sound_station_departure": {
-        "name": "Station departure"
-      },
-      "sound_water_refill": {
-        "name": "Water refill"
       }
     },
     "event": {
@@ -50,18 +38,16 @@
         "state_attributes": {
           "event_type": {
             "state": {
-              "black": "Black",
-              "pink": "Pink",
-              "purple": "Purple",
-              "blue": "Blue",
-              "light_blue": "Light blue",
-              "cyan": "Cyan",
-              "green": "Green",
-              "yellow": "Yellow",
-              "orange": "Orange",
-              "red": "Red",
-              "white": "White",
-              "other": "Other"
+              "lights": "Lights (white)",
+              "stop": "Stop (red)",
+              "house": "House (coral)",
+              "tree": "Tree (lime)",
+              "star": "Star (purple)",
+              "clock": "Clock (orange)",
+              "wrench": "Wrench (yellow)",
+              "lightning": "Lightning (green)",
+              "water": "Water drop (blue)",
+              "unknown": "Unknown tile"
             }
           }
         }
@@ -91,25 +77,26 @@
       }
     },
     "sensor": {
-      "measured_speed": {
-        "name": "Measured speed"
-      },
       "last_tile": {
         "name": "Last tile",
         "state": {
-          "black": "Black",
-          "pink": "Pink",
-          "purple": "Purple",
-          "blue": "Blue",
-          "light_blue": "Light blue",
-          "cyan": "Cyan",
-          "green": "Green",
-          "yellow": "Yellow",
-          "orange": "Orange",
-          "red": "Red",
-          "white": "White",
-          "other": "Other"
+          "lights": "Lights (white)",
+          "stop": "Stop (red)",
+          "house": "House (coral)",
+          "tree": "Tree (lime)",
+          "star": "Star (purple)",
+          "clock": "Clock (orange)",
+          "wrench": "Wrench (yellow)",
+          "lightning": "Lightning (green)",
+          "water": "Water drop (blue)",
+          "unknown": "Unknown tile"
         }
+      },
+      "measured_speed": {
+        "name": "Measured speed"
+      },
+      "motor": {
+        "name": "Motor"
       }
     },
     "switch": {

@@ -1,4 +1,8 @@
-"""Stop and sound buttons for the DUPLO train."""
+"""Stop and horn buttons for the DUPLO train.
+
+The hub has no speaker port, so its other sounds can't be played directly; it
+plays them itself for each action tile.
+"""
 
 from __future__ import annotations
 
@@ -19,21 +23,9 @@ class DuploButtonDescription(ButtonEntityDescription):
     press: Callable[[DuploTrain], Awaitable[None]]
 
 
-def _sound(name: str) -> DuploButtonDescription:
-    return DuploButtonDescription(
-        key=f"sound_{name}",
-        translation_key=f"sound_{name}",
-        press=lambda train: train.async_play_sound(name),
-    )
-
-
 BUTTONS = [
     DuploButtonDescription(key="stop", translation_key="stop", press=lambda t: t.async_stop()),
     DuploButtonDescription(key="horn", translation_key="horn", press=lambda t: t.async_horn()),
-    _sound("steam"),
-    _sound("brake"),
-    _sound("station_departure"),
-    _sound("water_refill"),
 ]
 
 
