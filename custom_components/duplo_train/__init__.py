@@ -15,7 +15,14 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
 from . import protocol as p, websocket
-from .const import CONF_ENABLED, CONF_HUB_MAC, CONF_SYSTEM_TYPE, DOMAIN
+from .const import (
+    CONF_COLOUR,
+    CONF_ENABLED,
+    CONF_HUB_MAC,
+    CONF_SYSTEM_TYPE,
+    DOMAIN,
+    TRAIN_COLOURS,
+)
 from .library import SoundLibrary
 from .train import DuploTrain
 
@@ -73,6 +80,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: DuploConfigEntry) -> boo
         on_hub_mac=remember_hub_mac,
     )
     train.custom_sound = hass.data[DOMAIN].train_sound(train.key)
+    if CONF_COLOUR not in entry.options:
+        hass.config_entries.async_update_entry(
+            entry, options={**entry.options, CONF_COLOUR: _guess_colour(hass, entry, train.key)}
+        )
     entry.runtime_data = train
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -89,6 +100,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: DuploConfigEntry) -> boo
     if info := bluetooth.async_last_service_info(hass, address, connectable=True):
         train.async_on_advertisement(info, bluetooth.BluetoothChange.ADVERTISEMENT)
     return True
+
+
+def _guess_colour(hass: HomeAssistant, entry: ConfigEntry, key: str) -> str:
+    """For a train added before colours: the colour its name mentions, like "DUPLO Train - Yellow"."""
+    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, key)})
+    names = [entry.title, device and device.name_by_user, device and device.name]
+    words = " ".join(name for name in names if name).lower().replace("-", " ").split()
+    return next((colour for colour in TRAIN_COLOURS[1:] if colour in words), "none")
 
 
 @callback

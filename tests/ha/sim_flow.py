@@ -118,6 +118,7 @@ async def main() -> None:
         assert result["title"] == "DUPLO Train 5566", result["title"]
         assert result["result"].unique_id == GREEN_MAC
         assert result["data"]["hub_mac"] == GREEN_MAC
+        assert result["options"] == {"colour": "none"}, result["options"]
 
         # 5. A train that can't be read (asleep, or connected to the LEGO app).
         result = await discover("55:00:00:00:00:01")
@@ -135,6 +136,13 @@ async def main() -> None:
     async_keep_current_address(hass, legacy.unique_id, "62:01:02:03:04:05")
     device = registry.async_get(device.id)
     assert device.connections == {(dr.CONNECTION_BLUETOOTH, "62:01:02:03:04:05")}, device.connections
+
+    # 7. A train added before colours takes the colour its name mentions.
+    from custom_components.duplo_train import _guess_colour
+
+    assert _guess_colour(hass, legacy, legacy.unique_id) == "none"
+    registry.async_update_device(device.id, name_by_user="DUPLO Train - Yellow")
+    assert _guess_colour(hass, legacy, legacy.unique_id) == "yellow"
 
     await hass.async_stop(force=True)
     print("flow ok")

@@ -6,6 +6,10 @@ CONF_SYSTEM_TYPE = "system_type"
 CONF_ENABLED = "enabled"
 # The hub's permanent address, which identifies a train across its changing Bluetooth addresses.
 CONF_HUB_MAC = "hub_mac"
+# The train's body colour. The cab card tints itself with it, so it's clear which
+# train a card drives; "none" keeps the card grey.
+CONF_COLOUR = "colour"
+TRAIN_COLOURS = ["none", "yellow", "green", "red", "blue", "orange", "purple", "pink"]
 
 # Minimum gap between connection attempts started by advertisements.
 RECONNECT_INTERVAL = 10.0

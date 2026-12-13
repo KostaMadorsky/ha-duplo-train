@@ -23,6 +23,7 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 | `number.<train>_volume` | Speaker volume for the horn and the tiles' sounds, 0 to 100 % in 5 % steps (configuration). It's a setting of the train itself, read when Home Assistant connects; trains come set to 50 %. |
 | `select.<train>_light` | Front light colour, or off. Shows the last colour set. |
 | `select.<train>_purple_tile` | What the purple (star) tile plays: Default, Beach, Café, Lullaby, Birthday, Weather change or My sound (configuration). The train reports it whenever it changes. Its attributes are for sending sounds from Home Assistant, which is turned off (see Recorded sounds). |
+| `select.<train>_train_colour` | The train's body colour: None, Yellow, Green, Red, Blue, Orange, Purple or Pink (configuration). Chosen when the train is added, and stored in Home Assistant, not on the train. The cab card tints itself with it; None keeps the card grey. A train added before v0.9.0 starts with the colour its name mentions ("DUPLO Train - Yellow"), otherwise None. |
 | `event.<train>_tile` | Fires once per action tile the train drives over. The event type is the tile; `code` is the reader's raw value. |
 | `sensor.<train>_last_tile` | The last tile read. |
 | `sensor.<train>_battery` | Battery %, pushed by the train. Readings taken while it's moving are ignored, because the voltage sags under load. Keeps the last reading while the train sleeps and across restarts. |
@@ -90,7 +91,7 @@ type: custom:duplo-train-card
 device: <device id>
 ```
 
-One card controls one train; add a card per train. It shows:
+One card controls one train; add a card per train. Its roof, number plate and a faint wash at the top take the train's colour (**Train colour** on the device page), so it's clear which train a card drives. It shows:
 
 - a speedometer: the large number is POWER, what the motor is given; SPEED below it is how fast the wheels actually turn (the train's speedometer), which lags behind under load
 - a throttle lever in 5 % steps, with ▲ +5 and ▼ −5 buttons. The speed is sent while the lever moves (at most every 200 ms), so the train speeds up as you drag. The lever follows the train when it's pushed by hand or a tile changes its speed
@@ -103,6 +104,8 @@ One card controls one train; add a card per train. It shows:
 The controls are greyed out while the train is asleep; the **Home Assistant control** switch always works, and **Reconnect** next to it (an icon on narrow cards) drops the connection and connects again, the same as turning the switch off and on. When the connection has dropped, the banner at the top has its own Reconnect button and says why a reconnect failed.
 
 ![Driving](docs/previews/cab-driving-560.png) ![Asleep](docs/previews/cab-asleep-420.png) ![Driving on a phone](docs/previews/cab-driving-360.png) ![Reconnect failed](docs/previews/cab-reconnect-failed-420.png)
+
+![Train colours](docs/previews/tints.png)
 
 ## Recorded sounds
 

@@ -17,9 +17,14 @@ from homeassistant.components.bluetooth import (
 )
 from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 
 from . import protocol as p
-from .const import CONF_HUB_MAC, CONF_SYSTEM_TYPE, DOMAIN
+from .const import CONF_COLOUR, CONF_HUB_MAC, CONF_SYSTEM_TYPE, DOMAIN, TRAIN_COLOURS
 from .identity import async_read_hub_mac
 
 CONF_TRAIN = "train"
@@ -91,9 +96,10 @@ class DuploTrainConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self.async_step_link()
         return await self.async_step_bluetooth_confirm()
 
-    def _create(self) -> ConfigFlowResult:
+    def _create(self, colour: str = "none") -> ConfigFlowResult:
         assert self._info is not None and self._mac is not None
         return self.async_create_entry(
+            options={CONF_COLOUR: colour},
             title=_title(self._mac),
             data={
                 CONF_ADDRESS: self._info.address,
@@ -121,7 +127,7 @@ class DuploTrainConfigFlow(ConfigFlow, domain=DOMAIN):
             choice = user_input[CONF_TRAIN]
             if choice in legacy:
                 return self._move(legacy[choice], "linked")
-            return self._create()
+            return await self.async_step_bluetooth_confirm()
         options = {NEW_TRAIN: f"A new train ({_title(self._mac)})"}
         options.update({entry_id: entry.title for entry_id, entry in legacy.items()})
         return self.async_show_form(
@@ -135,9 +141,18 @@ class DuploTrainConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         assert self._mac is not None
         if user_input is not None:
-            return self._create()
+            return self._create(user_input.get(CONF_COLOUR, "none"))
         return self.async_show_form(
             step_id="bluetooth_confirm",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_COLOUR, default="none"): SelectSelector(
+                    SelectSelectorConfig(
+                        options=TRAIN_COLOURS,
+                        translation_key="colour",
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                )}
+            ),
             description_placeholders={"name": _title(self._mac)},
         )
 

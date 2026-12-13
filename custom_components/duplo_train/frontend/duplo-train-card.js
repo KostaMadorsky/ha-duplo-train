@@ -32,7 +32,7 @@
       const cls = hass.states[id]?.attributes?.device_class;
       const key = entry.translation_key;
       if (domain === 'number') found[key === 'volume' ? 'volume' : 'speed'] = id;
-      else if (domain === 'select') found[key === 'star_tile' ? 'starTile' : 'light'] = id;
+      else if (domain === 'select') found[{ star_tile: 'starTile', colour: 'trainColour' }[key] || 'light'] = id;
       else if (domain === 'event') found.tile = id;
       else if (domain === 'switch') found.control = id;
       else if (domain === 'button' && key) found[key] = id;
@@ -79,15 +79,33 @@
     return Number.isFinite(v) ? v : null;
   };
 
+  // The train's colour, from its Train colour setting: roof and number plate (top, bottom, text,
+  // highlight, shadow) and a faint wash over the top of the card. "none" is plain grey.
+  const TINTS = {
+    none: ['#a3aab4', '#7f8792', '#c9ced5', '#a0a7b1', '#22262c', '#e4e7eb', '#737a84', 'rgba(0,0,0,0)'],
+    yellow: ['#ffd84a', '#f2bd17', '#d9b56a', '#b88f3e', '#3a2a0c', '#f3dca4', '#8c6a2a', 'rgba(255,210,31,.12)'],
+    green: ['#5ce383', '#2fb556', '#6cd68a', '#35a457', '#0c2a15', '#b2f0c3', '#22753b', 'rgba(61,220,99,.11)'],
+    red: ['#ff6a5e', '#de3326', '#f06a5f', '#c43a2d', '#ffffff', '#ffaba3', '#8f251c', 'rgba(255,72,56,.12)'],
+    blue: ['#5d9bff', '#2c66dc', '#6a9ef2', '#3468c8', '#ffffff', '#b3cdfa', '#244a92', 'rgba(70,130,255,.13)'],
+    orange: ['#ffad55', '#f08219', '#f5ac62', '#d2802f', '#2e1604', '#fbd4ab', '#94561c', 'rgba(255,150,50,.12)'],
+    purple: ['#b18bff', '#7f52e6', '#ac8cf2', '#7756d0', '#ffffff', '#d8c8fb', '#533a99', 'rgba(150,100,255,.13)'],
+    pink: ['#ffa6c9', '#f06d9f', '#f6a7c6', '#d76b93', '#3a0d1e', '#fbd2e2', '#9c4566', 'rgba(255,120,170,.12)'],
+  };
+  const TINT_STYLE = Object.entries(TINTS).map(([name, [ra, rb, pa, pb, ink, hi, lo, wash]]) =>
+    `ha-card[data-tint="${name}"] { --roof-a: ${ra}; --roof-b: ${rb}; --plate-a: ${pa}; --plate-b: ${pb};
+      --plate-ink: ${ink}; --plate-hi: ${hi}; --plate-lo: ${lo}; --wash: ${wash}; }`).join('\n');
+
   const STYLE = `
+    ${TINT_STYLE}
     :host { display: block; }
-    ha-card { overflow: hidden; background: #1b2027; color: #e9e6df; border-radius: 18px;
+    ha-card { overflow: hidden; background: linear-gradient(var(--wash), rgba(0,0,0,0) 320px), #1b2027;
+      color: #e9e6df; border-radius: 18px;
       font-family: var(--ha-font-family-body, Inter, system-ui, sans-serif); }
-    .roof { background: linear-gradient(#ffd84a, #f2bd17); height: 14px; }
+    .roof { background: linear-gradient(var(--roof-a), var(--roof-b)); height: 14px; }
     .head { display: flex; align-items: center; gap: 12px; padding: 14px 18px 10px; }
-    .plate { flex: 1; min-width: 0; background: linear-gradient(#d9b56a, #b88f3e); color: #3a2a0c;
+    .plate { flex: 1; min-width: 0; background: linear-gradient(var(--plate-a), var(--plate-b)); color: var(--plate-ink);
       border-radius: 8px; padding: 6px 12px; font-weight: 700; letter-spacing: .5px;
-      box-shadow: inset 0 1px 0 #f3dca4, inset 0 -2px 0 #8c6a2a;
+      box-shadow: inset 0 1px 0 var(--plate-hi), inset 0 -2px 0 var(--plate-lo);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .lamps { display: flex; gap: 10px; align-items: center; font-size: 11px; color: #a9b0ba; }
     .lamp { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 44px; }
@@ -353,7 +371,7 @@
       const deviceId = this._config.device;
       const ents = deviceId ? findEntities(hass, deviceId) : {};
       if (!deviceId || !ents.speed) {
-        this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card><div class="roof"></div>
+        this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card data-tint="none"><div class="roof"></div>
           <div class="warn">${deviceId ? 'This device has no DUPLO train entities.' : 'Choose a DUPLO train in the card settings.'}</div></ha-card>`;
         this._built = false;
         return;
@@ -369,7 +387,7 @@
         `<button class="colour ${name === 'off' ? 'off' : ''}" style="--c:${c}" data-colour="${name}"
           aria-label="Headlight ${name.replace('_', ' ')}" title="${name.replace('_', ' ')}"></button>`).join('');
       this.shadowRoot.innerHTML = `<style>${STYLE}</style>
-        <ha-card>
+        <ha-card data-tint="none">
           <div class="roof"></div>
           <div class="head">
             <div class="plate"></div>
@@ -448,7 +466,7 @@
         </ha-card>`;
       const $ = (s) => this.shadowRoot.querySelector(s);
       this._el = {
-        plate: $('.plate'), conn: $('.led.conn'), batt: $('.led.batt'), asleep: $('.asleep'),
+        card: $('ha-card'), plate: $('.plate'), conn: $('.led.conn'), batt: $('.led.batt'), asleep: $('.asleep'),
         needle: $('.needle'), value: $('.dial .value'), readout: $('.readout'), lever: $('.lever'),
         stop: $('.stop'), horn: $('.horn'), colours: [...this.shadowRoot.querySelectorAll('.colour')],
         charge: $('.charge'), pct: $('.pct'), volts: $('.volts'), pill: $('.pill.latest'),
@@ -887,6 +905,8 @@
       const hass = this._hass, el = this._el;
       const device = hass.devices?.[this._deviceId];
       el.plate.textContent = device?.name_by_user || device?.name || 'DUPLO Train';
+      const tint = hass.states[ents.trainColour]?.state;
+      el.card.dataset.tint = tint in TINTS ? tint : 'none';
       const connected = hass.states[ents.connected]?.state === 'on';
       el.conn.className = `led conn ${connected ? 'on green' : 'on red'}`;
       const low = hass.states[ents.batteryLow]?.state === 'on';

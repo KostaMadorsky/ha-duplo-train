@@ -22,6 +22,9 @@
           "cafe": "mdi:coffee",
           "weather_change": "mdi:weather-partly-rainy"
         }
+      },
+      "colour": {
+        "default": "mdi:palette"
       }
     },
     "button": {

@@ -9,7 +9,13 @@
         }
       },
       "bluetooth_confirm": {
-        "description": "Add {name}? Home Assistant will connect to it whenever it's awake, so the LEGO app can't connect at the same time. Turn off its Home Assistant control switch to use the app."
+        "description": "Add {name}? Home Assistant will connect to it whenever it's awake, so the LEGO app can't connect at the same time. Turn off its Home Assistant control switch to use the app.",
+        "data": {
+          "colour": "Train colour"
+        },
+        "data_description": {
+          "colour": "Tints the train's cab card so you can tell which train it drives. You can change it later on the device page."
+        }
       },
       "link": {
         "description": "Found {name}. Is it a new train, or one you added before? Trains change their Bluetooth address every time they're switched on, so a train you already have can look new once.",
@@ -100,6 +106,19 @@
           "weather_change": "Weather change",
           "custom_sound": "My sound"
         }
+      },
+      "colour": {
+        "name": "Train colour",
+        "state": {
+          "none": "None (grey)",
+          "yellow": "Yellow",
+          "green": "Green",
+          "red": "Red",
+          "blue": "Blue",
+          "orange": "Orange",
+          "purple": "Purple",
+          "pink": "Pink"
+        }
       }
     },
     "sensor": {
@@ -128,6 +147,20 @@
     "switch": {
       "control": {
         "name": "Home Assistant control"
+      }
+    }
+  },
+  "selector": {
+    "colour": {
+      "options": {
+        "none": "None (grey)",
+        "yellow": "Yellow",
+        "green": "Green",
+        "red": "Red",
+        "blue": "Blue",
+        "orange": "Orange",
+        "purple": "Purple",
+        "pink": "Pink"
       }
     }
   }
