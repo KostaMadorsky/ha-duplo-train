@@ -1,5 +1,7 @@
 # LEGO DUPLO Train for Home Assistant
 
+<img src="docs/icon.svg" alt="" width="96" align="right">
+
 A custom integration for the Bluetooth DUPLO interactive trains (10427 Interactive Adventure Train, 10428 Big Interactive Community Train) and their action tiles. It connects through Home Assistant's Bluetooth stack, so any ESPHome Bluetooth proxy with active connections can reach the train, and the connection follows the train between proxies. Add as many trains as you like: each is its own device.
 
 ## How it works
@@ -118,6 +120,10 @@ logger:
   logs:
     custom_components.duplo_train: debug
 ```
+
+## Icon
+
+`brand/icon.png` and `icon@2x.png` give the integration its icon in Home Assistant 2026.3 and later: two toy trains, yellow and green, drawn for this integration (`docs/icon.svg`). They aren't LEGO artwork.
 
 ## Install
 

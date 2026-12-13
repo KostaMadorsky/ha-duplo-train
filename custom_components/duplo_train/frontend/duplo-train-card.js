@@ -183,11 +183,15 @@
     .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; border-radius: 50%;
       background: #d9dde3; transition: left .15s; }
     .switch.on { background: #2f9a4f; } .switch.on::after { left: 32px; }
-    .gear { width: 44px; height: 44px; border-radius: 50%; padding: 0; flex: none; background: #2b313a; color: #c9ced6;
-      display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 0 #0b0d10; }
-    .gear svg { width: 24px; height: 24px; }
-    .gear[aria-expanded="true"] { background: #ffd84a; color: #3a2a00; }
-    .gear:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b0d10; }
+    /* Same height and shading as the name plate, so the top row lines up. */
+    .gear { width: 40px; height: 40px; border-radius: 50%; padding: 0; flex: none; margin: -2px 0 0;
+      background: linear-gradient(#353c46, #262b33); color: #c9ced6;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -2px 0 rgba(0,0,0,.35), 0 2px 0 #0b0d10; }
+    .gear svg { width: 22px; height: 22px; }
+    .gear[aria-expanded="true"] { background: linear-gradient(#ffe066, #e9b80f); color: #3a2a00;
+      box-shadow: inset 0 1px 0 #fff3b0, inset 0 -2px 0 #a37c00, 0 2px 0 #0b0d10; }
+    .gear:active { transform: translateY(1px); }
     .settings { margin: 0 18px 14px; }
     .settings[hidden] { display: none; }
     .settings .title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
