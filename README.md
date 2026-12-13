@@ -22,7 +22,7 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 | `button.<train>_reconnect` | Drops the connection and connects again straight away. Works while disconnected; needs Home Assistant control on. |
 | `number.<train>_volume` | Speaker volume for the horn and the tiles' sounds, 0 to 100 % in 5 % steps (configuration). It's a setting of the train itself, read when Home Assistant connects; trains come set to 50 %. |
 | `select.<train>_light` | Front light colour, or off. Shows the last colour set. |
-| `select.<train>_purple_tile` | What the purple (star) tile plays: Default, Beach, Café, Lullaby, Birthday, Weather change or My sound (configuration). The train reports it whenever it changes. Its attributes say which custom sound is on the train (`custom_sound`, as last sent from Home Assistant) and how sending one is going (`upload`: idle, sending, done or failed; `upload_progress`; `upload_error`). |
+| `select.<train>_purple_tile` | What the purple (star) tile plays: Default, Beach, Café, Lullaby, Birthday, Weather change or My sound (configuration). The train reports it whenever it changes. Its attributes are for sending sounds from Home Assistant, which is turned off (see Recorded sounds). |
 | `event.<train>_tile` | Fires once per action tile the train drives over. The event type is the tile; `code` is the reader's raw value. |
 | `sensor.<train>_last_tile` | The last tile read. |
 | `sensor.<train>_battery` | Battery %, pushed by the train. Readings taken while it's moving are ignored, because the voltage sags under load. Keeps the last reading while the train sleeps and across restarts. |
@@ -95,22 +95,22 @@ One card controls one train; add a card per train. It shows:
 - a speedometer: the large number is POWER, what the motor is given; SPEED below it is how fast the wheels actually turn (the train's speedometer), which lags behind under load
 - a throttle lever in 5 % steps, with ▲ +5 and ▼ −5 buttons. The speed is sent while the lever moves (at most every 200 ms), so the train speeds up as you drag. The lever follows the train when it's pushed by hand or a tile changes its speed
 - STOP and HORN buttons and the headlight colours
-- a ⚙ button next to the lights at the top, which opens the train's settings:
-  - the volume, with − and + buttons in 5 % steps, and TRY, which sounds the horn so you can hear it
-  - **Purple tile**: what the star tile plays, as in the LEGO app
-  - **My sound**: the sound library. ▶ plays a sound in the browser as the train will play it. **Record** records up to 5 s from the microphone (it needs the HTTPS address and microphone access), and **File** takes any audio file the browser can read; both are trimmed, made as loud as they go and converted to the train's format, then you listen, name and save them. 🗑 deletes your own sounds. **Send to train** puts the chosen sound on the train and sets the purple tile to My sound. It takes about 20 seconds with a progress bar; keep the train awake and close to a proxy
+- a slim volume line under the name plate, always visible: − and + in 5 % steps, or drag the slider
+- **Purple tile**: a row of icons for what the star tile plays (Default, Beach, Café, Lullaby, Birthday, Weather change, My sound), with the chosen one named next to the heading
 - the last five tiles: the latest on the right, larger, with its name and how long ago it was read underneath, and the four before it to its left, on phones too. Earlier tiles come from the tile event's history (the last 7 days)
 - the battery. The bar and the Battery light at the top are green above 40 %, orange to 21 %, and red at 20 % or a low-voltage alert, when the light blinks
 
-The controls are greyed out while the train is asleep; the **Home Assistant control** switch always works, and **Reconnect** next to it (an icon on narrow cards) drops the connection and connects again, the same as turning the switch off and on.
+The controls are greyed out while the train is asleep; the **Home Assistant control** switch always works, and **Reconnect** next to it (an icon on narrow cards) drops the connection and connects again, the same as turning the switch off and on. When the connection has dropped, the banner at the top has its own Reconnect button and says why a reconnect failed.
 
-![Driving](docs/previews/cab-driving-560.png) ![Asleep](docs/previews/cab-asleep-420.png) ![Settings](docs/previews/cab-settings-420.png) ![Sending a sound](docs/previews/cab-sounds-sending-360.png) ![New sound](docs/previews/cab-sounds-new-360.png)
+![Driving](docs/previews/cab-driving-560.png) ![Asleep](docs/previews/cab-asleep-420.png) ![Driving on a phone](docs/previews/cab-driving-360.png) ![Reconnect failed](docs/previews/cab-reconnect-failed-420.png)
 
 ## Recorded sounds
 
-The train keeps one custom sound and plays it on the purple tile when that's set to My sound. Sending a new one replaces it, whether from Home Assistant or the LEGO app; the LEGO app's own recordings aren't visible to Home Assistant. The other tiles' routines are in the train's firmware and can't be changed.
+The train keeps one custom sound and plays it on the purple tile when that's set to My sound. **Record and upload custom sounds with the LEGO DUPLO app.**
 
-The library starts with built-in train sounds: steam whistles, chugging steam engines, an "All aboard!" departure, diesel and air horns, a guard's whistle and clickety-clack. They're cut from freely licensed recordings on Wikimedia Commons; [sounds/CREDITS.md](custom_components/duplo_train/sounds/CREDITS.md) lists each recording, its author and licence. `tools/make_sounds.py` rebuilds them from the downloaded recordings (`tools/fetch_commons.py`). Your own recordings are kept under `<config>/.storage/duplo_train/sounds`.
+Home Assistant can send sounds too (`sound.py`, `library.py`, `DuploTrain.async_upload_sound`, and a hidden sound library in the card), but it's turned off (`SOUND_UPLOAD_ENABLED` in `const.py`, `SOUND_UPLOAD` in the card) because **a failed send can leave the train unusable**. On 2026-12-13 two uploads straight from a PC worked, but sends through Home Assistant's ESPHome Bluetooth proxy never finished. They left both trains in update mode: no sounds, the light blinking, and the LEGO app offering an update. The app's update repaired both trains. `const.py` lists what was found and what's needed before turning it back on.
+
+The library's built-in train sounds are cut from freely licensed recordings on Wikimedia Commons; [sounds/CREDITS.md](custom_components/duplo_train/sounds/CREDITS.md) lists each recording, its author and licence. `tools/make_sounds.py` rebuilds them from the downloaded recordings (`tools/fetch_commons.py`). The other tiles' routines are in the train's firmware and can't be changed.
 
 ## Diagnostics
 

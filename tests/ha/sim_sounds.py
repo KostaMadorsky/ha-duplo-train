@@ -103,7 +103,13 @@ async def main() -> None:
     assert 7 in conn.results and not any(s["id"] == added["id"] for s in library.sounds())
     assert not list(Path(config_dir, ".storage", DOMAIN, "sounds").glob("*.u8"))
 
-    # Sending: unknown device, then a sleeping train.
+    # Sending is turned off: refused before anything reaches a train.
+    await call(websocket.ws_send, 20, device_id="x", sound_id=index[0]["id"])
+    assert conn.errors[20][0] == "not_allowed" and "LEGO DUPLO app" in conn.errors[20][1], conn.errors[20]
+    assert conn.results[1]["upload_enabled"] is False
+
+    # With it turned on: unknown device, then a sleeping train.
+    websocket.SOUND_UPLOAD_ENABLED = True
     await call(websocket.ws_send, 8, device_id="nope", sound_id=index[0]["id"])
     assert conn.errors[8][0] == "not_found"
     sleeping = SimpleNamespace(upload_state="idle", connected=False, name="Yellow")

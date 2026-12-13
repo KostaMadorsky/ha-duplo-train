@@ -15,7 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 
 from . import sound
-from .const import DOMAIN
+from .const import DOMAIN, SOUND_UPLOAD_ENABLED
 from .library import SoundLibrary
 from .train import UPLOAD_SENDING, DuploTrain
 
@@ -52,6 +52,7 @@ def ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
     connection.send_result(
         msg["id"],
         {
+            "upload_enabled": SOUND_UPLOAD_ENABLED,
             "sounds": _library(hass).sounds(),
             "sample_rate": sound.SAMPLE_RATE,
             "max_samples": sound.MAX_SAMPLES,
@@ -118,6 +119,14 @@ async def ws_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnect
 @websocket_api.async_response
 async def ws_send(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Start sending a sound to a train. Progress shows on its purple tile select."""
+    if not SOUND_UPLOAD_ENABLED:
+        # See SOUND_UPLOAD_ENABLED in const.py: a failed send left trains unusable.
+        connection.send_error(
+            msg["id"], websocket_api.ERR_NOT_ALLOWED,
+            "Sending sounds from Home Assistant is turned off because it can leave the "
+            "train unusable. Upload custom sounds with the LEGO DUPLO app.",
+        )
+        return
     library = _library(hass)
     train = _train(hass, msg["device_id"])
     if train is None:

@@ -54,11 +54,21 @@
     return [...ids];
   }
 
-  // What the purple tile can play, in the order of the DUPLO app.
+  // What the purple tile can play, in the order of the DUPLO app: key, name, icon (stroked, 24×24).
   const STAR_SOUNDS = [
-    ['default', 'Default'], ['beach', 'Beach'], ['cafe', 'Café'], ['lullaby', 'Lullaby'],
-    ['birthday', 'Birthday'], ['weather_change', 'Weather'], ['custom_sound', 'My sound'],
+    ['default', 'Default', 'M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z'],
+    ['beach', 'Beach', 'M3 12a9 9 0 0 1 18 0zM12 12v6a2 2 0 0 0 4 0'],
+    ['cafe', 'Café', 'M5 9h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M9 3.5v2.5M12 3.5v2.5'],
+    ['lullaby', 'Lullaby', 'M15 4a8 8 0 1 0 5 12A7 7 0 0 1 15 4z'],
+    ['birthday', 'Birthday', 'M4 13h16v7H4zM4 16.5c2 1.5 4-1.5 6 0s4-1.5 6 0 3 0 4-.5M12 13V9.5M12 7a1.2 1.2 0 0 0 0-3'],
+    ['weather_change', 'Weather change', 'M7 15a4 4 0 0 1 .5-8 5 5 0 0 1 9.6 1.5A3.3 3.3 0 0 1 17 15zM9 18l-1 2.5M13 18l-1 2.5M17 18l-1 2.5'],
+    ['custom_sound', 'My sound', 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4'],
   ];
+  // Sending a sound to the train from Home Assistant is turned off: a failed send
+  // left a train unusable until the LEGO app repaired it. See SOUND_UPLOAD_ENABLED
+  // in const.py for what was found and what's needed first. Until then, custom
+  // sounds are uploaded with the LEGO DUPLO app, and the sound library is hidden.
+  const SOUND_UPLOAD = false;
   const STEP = 5;          // throttle and step-button increment, %
   const SEND_MS = 200;     // at most one speed command per this while dragging
   const HOLD_MS = 1500;    // ignore the train's reports this long after a local change
@@ -196,21 +206,7 @@
     .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; border-radius: 50%;
       background: #d9dde3; transition: left .15s; }
     .switch.on { background: #2f9a4f; } .switch.on::after { left: 32px; }
-    /* Same height and shading as the name plate, so the top row lines up. */
-    .gear { width: 40px; height: 40px; border-radius: 50%; padding: 0; flex: none; margin: -2px 0 0;
-      background: linear-gradient(#353c46, #262b33); color: #c9ced6;
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -2px 0 rgba(0,0,0,.35), 0 2px 0 #0b0d10; }
-    .gear svg { width: 22px; height: 22px; }
-    .gear[aria-expanded="true"] { background: linear-gradient(#ffe066, #e9b80f); color: #3a2a00;
-      box-shadow: inset 0 1px 0 #fff3b0, inset 0 -2px 0 #a37c00, 0 2px 0 #0b0d10; }
-    .gear:active { transform: translateY(1px); }
     .settings { margin: 0 18px 14px; }
-    .settings[hidden] { display: none; }
-    .settings .title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .try { height: 32px; padding: 0 12px; border-radius: 16px; background: #ffe066; color: #3a2a00;
-      font-weight: 800; font-size: 12px; letter-spacing: .5px; display: flex; align-items: center; gap: 6px; flex: none; }
-    .try svg { width: 16px; height: 16px; }
     .setting-name { font-weight: 700; font-size: 14px; margin: 4px 0 8px; }
     .volume-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px 52px; align-items: center; gap: 8px; }
     .vol-step { width: 40px; height: 40px; border-radius: 12px; background: #2b313a; color: #e9e6df;
@@ -267,6 +263,25 @@
     .progress.failed > div { background: #ff3b30; }
     .send-status { min-height: 32px; margin-top: 6px; font-size: 12px; line-height: 16px; color: #a9b0ba; }
     .send-status.error { color: #ff8a80; }
+    .volume-line { display: grid; grid-template-columns: 22px 32px minmax(0, 1fr) 32px 46px; align-items: center; gap: 8px;
+      margin: 0 18px 12px; padding: 4px 10px; height: 40px; box-sizing: border-box; border-radius: 12px; background: #14181d;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,.5); }
+    .volume-line[hidden] { display: none; }
+    .volume-line .vol-icon { width: 22px; height: 22px; color: #a9b0ba; }
+    .volume-line .vol-step { width: 32px; height: 28px; border-radius: 9px; font-size: 18px; box-shadow: 0 2px 0 #0b0d10; }
+    .volume-line input.volume { height: 28px; }
+    .volume-line .vol-value { font-size: 14px; }
+    .star-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .star-name { color: #e9e6df; letter-spacing: 0; font-weight: 700; font-size: 12px; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .star-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; justify-items: center; }
+    .star-btn { width: 100%; max-width: 52px; aspect-ratio: 1; padding: 0; border-radius: 14px; background: #2b313a; color: #c9ced6;
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 0 #0b0d10; }
+    .star-btn svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .star-btn[aria-pressed="true"] { background: #8467f2; color: #fff; box-shadow: 0 3px 0 #4a36a8, 0 0 12px rgba(132,103,242,.5); }
+    .star-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #0b0d10; }
+    .asleep { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .asleep .reconnect { flex: none; }
     .asleep { margin: 0 18px 14px; padding: 10px 12px; border-radius: 10px; background: #2a2f37; color: #ffd84a;
       font-size: 13px; }
     .asleep[hidden] { display: none; }
@@ -274,7 +289,6 @@
   `;
 
   const ICON_HORN = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 10v4h4l5 4V6L7 10H3zm13.5 2A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
-  const ICON_GEAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54a7.3 7.3 0 0 0-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>';
   const svg = (d) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICON_PLAY = svg('M8 5v14l11-7z');
   const ICON_HALT = svg('M7 7h10v10H7z');
@@ -362,27 +376,16 @@
               <div class="lamp"><span class="led conn"></span>Link</div>
               <div class="lamp"><span class="led batt"></span>Battery</div>
             </div>
-            <button class="gear" aria-label="Settings" aria-expanded="false" title="Settings">${ICON_GEAR}</button>
           </div>
-          <div class="settings panel" hidden>
-            <div class="title"><span>SETTINGS</span>
-              <button class="try" aria-label="Play the horn to hear the volume">${ICON_HORN}TRY</button></div>
-            <div class="setting-name">Volume</div>
-            <div class="volume-row">
-              <button class="vol-step vol-down" aria-label="Quieter">−</button>
-              <input class="volume" type="range" min="0" max="100" step="5" value="50" aria-label="Volume">
-              <button class="vol-step vol-up" aria-label="Louder">+</button>
-              <span class="vol-value">–</span>
-            </div>
-            <div class="sub settings-note"></div>
-            <div class="sound-settings">
-              <div class="group">
-                <div class="setting-row"><span class="setting-name">Purple tile</span>
-                  <span class="setting-hint">Plays on the star tile</span></div>
-                <div class="star-wrap"><div class="star-sounds">${STAR_SOUNDS.map(([key, label]) =>
-                  `<button class="chip" data-star="${key}" aria-pressed="false">${label}</button>`).join('')}</div></div>
-              </div>
-              <div class="group">
+          <div class="volume-line" hidden>
+            <span class="vol-icon">${ICON_HORN}</span>
+            <button class="vol-step vol-down" aria-label="Quieter">−</button>
+            <input class="volume" type="range" min="0" max="100" step="5" value="50" aria-label="Volume">
+            <button class="vol-step vol-up" aria-label="Louder">+</button>
+            <span class="vol-value">–</span>
+          </div>
+          ${SOUND_UPLOAD ? `<div class="settings panel sound-settings">
+              <div>
                 <div class="setting-row"><span class="setting-name">My sound</span>
                   <span class="setting-hint on-train"></span></div>
                 <div class="sound-list" role="listbox" aria-label="Sounds"></div>
@@ -401,9 +404,9 @@
                 <div class="progress"><div></div></div>
                 <div class="send-status"></div>
               </div>
-            </div>
-          </div>
-          <div class="asleep" hidden>Asleep or out of range. Press the button on top of the train to wake it.</div>
+          </div>` : ''}
+          <div class="asleep" hidden><span class="asleep-text"></span>
+            <button class="reconnect banner-reconnect" aria-label="Reconnect to the train">${ICON_RECONNECT}<span>RECONNECT</span></button></div>
           <div class="console">
             <div class="left">
               <div class="dial">${dial()}<div class="readout"></div></div>
@@ -418,6 +421,9 @@
             </div>
           </div>
           <div class="section"><div class="title">HEADLIGHTS</div><div class="colours-wrap"><div class="colours">${colours}</div></div></div>
+          <div class="section star-section"><div class="title star-title"><span>PURPLE TILE</span><span class="star-name"></span></div>
+            <div class="star-row">${STAR_SOUNDS.map(([key, label, icon]) =>
+              `<button class="star-btn" data-star="${key}" aria-pressed="false" aria-label="Purple tile: ${label}" title="${label}"><svg viewBox="0 0 24 24"><path d="${icon}"/></svg></button>`).join('')}</div></div>
           <div class="info">
             <div class="panel tiles-panel">
               <div class="title">TILES</div>
@@ -447,9 +453,11 @@
         charge: $('.charge'), pct: $('.pct'), volts: $('.volts'), pill: $('.pill.latest'),
         history: [...this.shadowRoot.querySelectorAll('.history .pill')], up: $('.step.up'), down: $('.step.down'),
         tileName: $('.tile-name'), tileWhen: $('.tile-when'), sw: $('.switch'), reconnect: $('.reconnect'),
-        gear: $('.gear'), settings: $('.settings'), volume: $('.volume'), volValue: $('.vol-value'),
-        volDown: $('.vol-down'), volUp: $('.vol-up'), tryHorn: $('.try'), note: $('.settings-note'),
-        soundSettings: $('.sound-settings'), chips: [...this.shadowRoot.querySelectorAll('.chip')],
+        volumeLine: $('.volume-line'), volume: $('.volume'), volValue: $('.vol-value'),
+        volDown: $('.vol-down'), volUp: $('.vol-up'), asleepText: $('.asleep-text'),
+        starSection: $('.star-section'), starName: $('.star-name'),
+        chips: [...this.shadowRoot.querySelectorAll('.star-btn')],
+        reconnectButtons: [...this.shadowRoot.querySelectorAll('.reconnect')],
         onTrain: $('.on-train'), soundList: $('.sound-list'), addRow: $('.add-row'), rec: $('.rec'),
         file: $('.file'), fileInput: $('.file-input'), draftRow: $('.draft-row'), draftPlay: $('.draft-play'),
         draftName: $('.sound-name'), save: $('.save'), draftClose: $('.draft-close'), send: $('.send'),
@@ -500,7 +508,7 @@
       }
       this._el.sw.addEventListener('click', () => call('switch', 'toggle', { entity_id: e().control }));
       // Reconnect: the label stays; the icon spins until the train answers or the attempt fails.
-      this._el.reconnect.addEventListener('click', async () => {
+      const reconnect = async () => {
         if (this._reconnecting) return;
         this._reconnecting = true;
         this._reconnectError = null;
@@ -512,12 +520,8 @@
         }
         this._reconnecting = false;
         this._update(e());
-      });
-      this._el.gear.addEventListener('click', () => {
-        const open = this._el.settings.hidden;
-        this._el.settings.hidden = !open;
-        this._el.gear.setAttribute('aria-expanded', String(open));
-      });
+      };
+      for (const b of this._el.reconnectButtons) b.addEventListener('click', reconnect);
       // Volume: sent when the slider is let go or a step button is pressed.
       const vol = this._el.volume;
       const setVolume = (v) => {
@@ -533,11 +537,10 @@
       vol.addEventListener('change', () => { this._volDragging = false; setVolume(Number(vol.value)); });
       this._el.volDown.addEventListener('click', () => setVolume(Number(vol.value) - STEP));
       this._el.volUp.addEventListener('click', () => setVolume(Number(vol.value) + STEP));
-      this._el.tryHorn.addEventListener('click', () => call('button', 'press', { entity_id: e().horn }));
       for (const b of this._el.chips) {
         b.addEventListener('click', () => call('select', 'select_option', { entity_id: e().starTile, option: b.dataset.star }));
       }
-      this._setupSounds();
+      if (SOUND_UPLOAD) this._setupSounds();
       this._built = true;
       this._tileLog = new Map();
       this._loadTileHistory(ents.tile);
@@ -889,7 +892,7 @@
         : level !== null && level <= 40 ? 'on amber' : level !== null || connected ? 'on green' : '';
       el.batt.className = `led batt ${battColour}`;
       el.asleep.hidden = connected && !this._reconnectError;
-      el.asleep.textContent = this._reconnecting ? 'Connecting to the train…'
+      el.asleepText.textContent = this._reconnecting ? 'Connecting to the train…'
         : this._reconnectError ? `Couldn't reconnect: ${this._reconnectError}`
         : 'Asleep or out of range. Press the button on top of the train to wake it.';
       if (connected && !this._reconnecting) this._reconnectError = null;
@@ -912,18 +915,22 @@
       const light = hass.states[ents.light]?.state;
       for (const b of el.colours) b.classList.toggle('selected', b.dataset.colour === light);
       el.sw.classList.toggle('on', enabled);
-      el.reconnect.hidden = !ents.reconnect;
-      el.reconnect.disabled = !enabled || !!this._reconnecting;
-      el.reconnect.classList.toggle('busy', !!this._reconnecting);
+      for (const b of el.reconnectButtons) {
+        b.hidden = !ents.reconnect;
+        b.disabled = !enabled || !!this._reconnecting;
+        b.classList.toggle('busy', !!this._reconnecting);
+      }
 
       const volume = num(hass, ents.volume);
-      for (const b of [el.volume, el.volDown, el.volUp, el.tryHorn]) b.disabled = !connected || !ents.volume;
+      el.volumeLine.hidden = !ents.volume;
+      for (const b of [el.volume, el.volDown, el.volUp]) b.disabled = !connected;
       if (!this._volDragging && !(Date.now() < (this._volHoldUntil || 0))) {
         if (volume !== null) el.volume.value = String(volume);
         el.volValue.textContent = volume === null ? '–' : `${Math.round(volume)}%`;
       }
-      el.soundSettings.hidden = !ents.starTile;
+      el.starSection.hidden = !ents.starTile;
       const star = hass.states[ents.starTile]?.state;
+      el.starName.textContent = (STAR_SOUNDS.find(([key]) => key === star) || [])[1] || '';
       const sendingNow = hass.states[ents.starTile]?.attributes?.upload === 'sending';
       for (const b of el.chips) {
         b.setAttribute('aria-pressed', String(b.dataset.star === star));
@@ -933,9 +940,7 @@
         if (sendingNow) this._message = null;
         this._lastSent = hass.states[ents.starTile]?.attributes?.upload;
       }
-      this._updateSend();
-      el.note.textContent = !ents.volume ? 'Update the DUPLO Train integration to change the volume.'
-        : connected ? '' : 'Wake the train to change its settings.';
+      if (SOUND_UPLOAD) this._updateSend();
       el.sw.setAttribute('aria-checked', String(enabled));
 
       const pct = num(hass, ents.battery);

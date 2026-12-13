@@ -362,6 +362,8 @@ class DuploTrain:
         service, one block per request from the hub, and finally choose the
         custom sound for the purple tile. It takes about 20 seconds.
         """
+        # Turned off in the user interface and the websocket command; see
+        # SOUND_UPLOAD_ENABLED in const.py for why and what's needed first.
         if self.upload_state == UPLOAD_SENDING:
             raise HomeAssistantError(f"{self.name} is already receiving a sound")
         image = sound.build_image(pcm)
