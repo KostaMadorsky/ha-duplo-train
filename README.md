@@ -129,9 +129,26 @@ logger:
 
 `brand/icon.png` and `icon@2x.png` give the integration its icon in Home Assistant 2026.3 and later: two toy trains, green and yellow, side by side on their tracks. The owner supplied the picture; it isn't LEGO artwork.
 
+## Bluetooth proxies
+
+The train is only as responsive as its Bluetooth link. **Use ESP32-based ESPHome Bluetooth proxies** near where the trains run, with active connections turned on:
+
+```yaml
+esp32:
+  framework:
+    type: esp-idf
+
+bluetooth_proxy:
+  active: true
+```
+
+- **A flaky link makes for a poor experience.** Commands arrive late or get lost, readings such as the speedometer go missing, and the train drops out and reconnects. Put a proxy close to the track, ideally in the same room. Proxies wired by Ethernet are more reliable than Wi-Fi ones, because on an ESP32 Wi-Fi and Bluetooth share one radio.
+- **Have enough proxies.** A connected train holds one of its proxy's connection slots the whole time it's awake, and a proxy reliably holds about **3 connected devices**. Count everything else that connects through the same proxy too, such as locks or other Bluetooth gadgets. If a proxy is full, the train can't connect through it, so add a proxy rather than adding trains to a busy one. The Bluetooth integration's diagnostics (Settings → Devices & services → Bluetooth → ⋮ → Download diagnostics) list each proxy's free slots.
+- A Bluetooth adapter on the Home Assistant machine itself works too, if the track is close to it.
+
 ## Install
 
-Needs Home Assistant 2026.11 or later, and a Bluetooth adapter or an ESPHome Bluetooth proxy with active connections in range of the train.
+Needs Home Assistant 2026.11 or later, and a Bluetooth proxy or adapter in range of the train (see above).
 
 **With HACS** (recommended):
 
