@@ -70,6 +70,10 @@
   // sounds are uploaded with the LEGO DUPLO app, and the sound library is hidden.
   const SOUND_UPLOAD = false;
   const STEP = 5;          // throttle and step-button increment, %
+  // The lever's dead zone: between -DEAD_ZONE and +DEAD_ZONE (exclusive) it means stop, and
+  // the lever springs back to the centre when let go there. A brush of the lever near
+  // the centre then doesn't jerk the train backwards or forwards.
+  const DEAD_ZONE = 15;
   const SEND_MS = 200;     // at most one speed command per this while dragging
   const HOLD_MS = 1500;    // ignore the train's reports this long after a local change
   const HISTORY_DAYS = 7;  // how far back to look for earlier tiles
@@ -502,22 +506,32 @@
         };
         fire();
       };
-      const setLever = (v) => {
+      // The speed the train was last given, or reported when the lever isn't in use.
+      this._sent = null;
+      const setLever = (v, { released = false, from = null } = {}) => {
         v = Math.max(-100, Math.min(100, Math.round(v / STEP) * STEP));
+        let speed = Math.abs(v) < DEAD_ZONE ? 0 : v;
+        // The step buttons cross the dead zone in one press: ▲ from stop is the
+        // slowest forward speed, ▼ from it the slowest reverse, and back again.
+        if (from !== null && speed === 0 && v !== 0 && from === 0) speed = Math.sign(v) * DEAD_ZONE;
+        if (released || from !== null || speed !== 0) v = speed;
         lever.value = String(v);
-        this._showSpeed(v);
-        send(v);
+        this._showSpeed(speed);
+        if (speed !== this._sent) { this._sent = speed; send(speed); }
+        else this._holdUntil = Date.now() + HOLD_MS;
       };
       lever.addEventListener('pointerdown', () => { this._dragging = true; });
       for (const end of ['pointerup', 'pointercancel']) lever.addEventListener(end, () => { this._dragging = false; });
       lever.addEventListener('input', () => setLever(Number(lever.value)));
-      lever.addEventListener('change', () => { this._dragging = false; setLever(Number(lever.value)); });
-      this._el.up.addEventListener('click', () => setLever(Number(lever.value) + STEP));
-      this._el.down.addEventListener('click', () => setLever(Number(lever.value) - STEP));
+      lever.addEventListener('change', () => { this._dragging = false; setLever(Number(lever.value), { released: true }); });
+      const current = () => { const v = Number(lever.value); return Math.abs(v) < DEAD_ZONE ? 0 : v; };
+      this._el.up.addEventListener('click', () => setLever(current() + STEP, { from: current() }));
+      this._el.down.addEventListener('click', () => setLever(current() - STEP, { from: current() }));
       this._el.stop.addEventListener('click', () => {
         this._pending = null;
         this._holdUntil = Date.now() + HOLD_MS;
         lever.value = 0;
+        this._sent = 0;
         this._showSpeed(0);
         call('button', 'press', { entity_id: e().stop });
       });
@@ -926,6 +940,7 @@
       const measured = num(hass, ents.measured);
       if (!this._dragging && !(Date.now() < (this._holdUntil || 0))) {
         el.lever.value = String(Math.round(speed / STEP) * STEP);
+        this._sent = speed;
         this._showSpeed(speed);
       }
       // POWER: what the motor is given. SPEED: what the wheels actually do (the train's speedometer).
