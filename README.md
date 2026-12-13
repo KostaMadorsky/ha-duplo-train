@@ -131,7 +131,23 @@ logger:
 
 ## Install
 
-Copy `custom_components/duplo_train` to `<config>/custom_components/`, restart Home Assistant, wake the train, then accept the discovered **LEGO DUPLO Train**, or add it from Settings → Devices & services.
+Needs Home Assistant 2026.11 or later, and a Bluetooth adapter or an ESPHome Bluetooth proxy with active connections in range of the train.
+
+**With HACS** (recommended):
+
+1. In HACS, open the ⋮ menu → **Custom repositories**, add `https://github.com/KostaMadorsky/ha-duplo-train` with type **Integration**.
+2. Find **LEGO DUPLO Train** in HACS, download it, and restart Home Assistant.
+3. Wake the train with the button on top, then accept the discovered **LEGO DUPLO Train** under Settings → Devices & services, or add it there yourself.
+
+HACS offers each new release as an update.
+
+**By hand:** copy `custom_components/duplo_train` from the [latest release](https://github.com/KostaMadorsky/ha-duplo-train/releases/latest) to `<config>/custom_components/`, restart Home Assistant, and add the train as above.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The train sounds keep their own licenses, listed in [CREDITS.md](custom_components/duplo_train/sounds/CREDITS.md).
+
+LEGO and DUPLO are trademarks of the LEGO Group, which does not sponsor, authorize or endorse this project. It's an independent, unofficial integration.
 
 ## Tests
 

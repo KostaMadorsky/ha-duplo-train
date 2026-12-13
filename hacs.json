@@ -1,4 +1,5 @@
 {
   "name": "LEGO DUPLO Train",
-  "homeassistant": "2026.11.0"
+  "homeassistant": "2026.11.0",
+  "render_readme": true
 }
