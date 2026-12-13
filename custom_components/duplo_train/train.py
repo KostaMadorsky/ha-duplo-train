@@ -27,13 +27,16 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from . import protocol as p
+from . import protocol as p, sound
 from .const import (
     DOMAIN,
     FRAME_HISTORY,
     LOW_BATTERY_PERCENT,
     RECONNECT_INTERVAL,
     SETTLE_DELAY,
+    UPLOAD_BLOCK_TIMEOUT,
+    UPLOAD_REPLY_TIMEOUT,
+    UPLOAD_TIMEOUT,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,6 +48,12 @@ class PortState:
 
     device_type: int | None = None
     last_value: str | None = None
+
+
+UPLOAD_IDLE = "idle"
+UPLOAD_SENDING = "sending"
+UPLOAD_DONE = "done"
+UPLOAD_FAILED = "failed"
 
 
 class DuploTrain:
@@ -76,6 +85,12 @@ class DuploTrain:
         self.speed_setpoint = 0
         self.light: str | None = None
         self.volume: int | None = None
+        self.star_tile: str | None = None
+        # The last custom sound sent from Home Assistant; the train can't say.
+        self.custom_sound: str | None = None
+        self.upload_state = UPLOAD_IDLE
+        self.upload_progress = 0
+        self.upload_error: str | None = None
         self.measured_speed: int | None = None
         self.motor: int | None = None
         self.voltage: int | None = None
@@ -93,6 +108,7 @@ class DuploTrain:
         self._tiles = p.TileTracker()
         self._frames: deque[tuple[datetime, str, str]] = deque(maxlen=FRAME_HISTORY)
         self._shutdown = False
+        self._boot_mode: asyncio.Event | None = None
 
     # Listeners -----------------------------------------------------------
 
@@ -309,6 +325,11 @@ class DuploTrain:
     async def async_horn(self) -> None:
         await self._command(p.horn())
 
+    async def async_set_star_tile(self, name: str) -> None:
+        await self._command(p.star_tile_sound(name))
+        self.star_tile = name
+        self._notify()
+
     async def async_set_volume(self, level: int) -> None:
         level = max(0, min(100, int(level)))
         await self._command(p.speaker_volume(level))
@@ -316,6 +337,136 @@ class DuploTrain:
         self._notify()
         # Read it back, so the value shown is the one the train holds.
         await self._write(p.hub_property_request(p.PROPERTY_SPEAKER_VOLUME))
+
+    # Custom sound --------------------------------------------------------
+
+    async def async_upload_sound(self, pcm: bytes, name: str) -> None:
+        """Send a sound to the train and make the purple tile play it.
+
+        The exchange is the DUPLO app's: announce the sound, switch the hub to
+        boot mode (it stays connected), then write the image over the TI OAD
+        service, one block per request from the hub, and finally choose the
+        custom sound for the purple tile. It takes about 20 seconds.
+        """
+        if self.upload_state == UPLOAD_SENDING:
+            raise HomeAssistantError(f"{self.name} is already receiving a sound")
+        image = sound.build_image(pcm)
+        await self.async_ensure_connected()
+        client = self._client
+        if client is None:
+            raise HomeAssistantError(f"{self.name} isn't connected")
+        self.upload_state = UPLOAD_SENDING
+        self.upload_progress = 0
+        self.upload_error = None
+        self._notify()
+        try:
+            async with asyncio.timeout(UPLOAD_TIMEOUT):
+                await self._upload(client, image)
+        except (BleakError, TimeoutError, HomeAssistantError) as err:
+            self.upload_state = UPLOAD_FAILED
+            self.upload_error = str(err) or "The train stopped answering"
+            _LOGGER.warning("%s: sending the sound failed: %s", self.name, self.upload_error)
+            self._notify()
+            raise HomeAssistantError(
+                f"Couldn't send the sound to {self.name}: {self.upload_error}"
+            ) from err
+        finally:
+            self._boot_mode = None
+            for uuid in (sound.OAD_IDENTIFY_UUID, sound.OAD_CONTROL_UUID):
+                try:
+                    await client.stop_notify(uuid)
+                except (BleakError, TimeoutError, ValueError, KeyError) as err:
+                    _LOGGER.debug("%s: stop_notify %s: %s", self.name, uuid, err)
+        self.custom_sound = name
+        self.star_tile = "custom_sound"
+        self.upload_state = UPLOAD_DONE
+        self.upload_progress = 100
+        self._notify()
+
+    async def _upload(self, client: BleakClient, image: bytes) -> None:
+        control: asyncio.Queue[bytes] = asyncio.Queue()
+        identify: asyncio.Queue[bytes] = asyncio.Queue()
+
+        def on_control(_sender: Any, data: bytearray) -> None:
+            control.put_nowait(bytes(data))
+
+        def on_identify(_sender: Any, data: bytearray) -> None:
+            identify.put_nowait(bytes(data))
+
+        async def write(uuid: str, data: bytes, record: bool = True) -> None:
+            if record:
+                self._record("out", data)
+            async with self._write_lock:
+                await client.write_gatt_char(uuid, data, response=False)
+
+        async def reply(queue: asyncio.Queue[bytes], first: int | None = None) -> bytes:
+            while True:
+                data = await asyncio.wait_for(queue.get(), UPLOAD_REPLY_TIMEOUT)
+                self._record("in", data)
+                if first is None or (data and data[0] == first):
+                    return data
+
+        async def command(cmd: int) -> bytes:
+            await write(sound.OAD_CONTROL_UUID, bytes([cmd]))
+            return await reply(control, cmd)
+
+        await client.start_notify(sound.OAD_IDENTIFY_UUID, on_identify)
+        await client.start_notify(sound.OAD_CONTROL_UUID, on_control)
+
+        self._boot_mode = asyncio.Event()
+        await self._write(p.prepare_sound_upload())
+        await self._write(p.boot_mode())
+        try:
+            await asyncio.wait_for(self._boot_mode.wait(), UPLOAD_REPLY_TIMEOUT)
+        except TimeoutError as err:
+            raise HomeAssistantError("The train didn't get ready for the sound") from err
+
+        await command(sound.OAD_GET_SW_VERSION)
+        size_reply = await command(sound.OAD_GET_BLOCK_SIZE)
+        block_size = int.from_bytes(size_reply[1:3], "little")
+        mtu = getattr(client, "mtu_size", None)
+        _LOGGER.debug("%s: OAD block size %s, MTU %s", self.name, block_size, mtu)
+        if block_size <= 4 or (mtu and block_size > mtu - 3):
+            raise HomeAssistantError(
+                f"The Bluetooth link is too small for the sound (block {block_size}, MTU {mtu})"
+            )
+
+        await write(sound.OAD_IDENTIFY_UUID, sound.image_identify(image))
+        accepted = await reply(identify)
+        if accepted[:1] != b"\x00":
+            raise HomeAssistantError(f"The train refused the sound (0x{accepted.hex()})")
+
+        total = sound.block_count(image, block_size)
+        await write(sound.OAD_CONTROL_UUID, bytes([sound.OAD_START]))
+        while True:
+            data = await asyncio.wait_for(control.get(), UPLOAD_BLOCK_TIMEOUT)
+            # The hub asks for each block in turn and asks again after a lost
+            # one, so answer only its latest request.
+            while not control.empty():
+                data = control.get_nowait()
+            request = sound.parse_block_request(data)
+            if request is None:
+                continue
+            status, number = request
+            if status == sound.OAD_STATUS_COMPLETE:
+                self._record("in", data)
+                break
+            if status != sound.OAD_STATUS_OK or number >= total:
+                self._record("in", data)
+                raise HomeAssistantError(
+                    f"The train stopped the transfer (status 0x{status:02x}, block {number})"
+                )
+            await write(sound.OAD_BLOCK_UUID, sound.block(image, number, block_size), record=False)
+            progress = number * 100 // total
+            if progress >= self.upload_progress + 5:
+                self.upload_progress = progress
+                self._notify()
+
+        enabled = await command(sound.OAD_ENABLE_IMAGE)
+        if enabled[1:2] != b"\x00":
+            raise HomeAssistantError(f"The train didn't accept the sound (0x{enabled.hex()})")
+        await command(sound.OAD_FINISH)
+        await self._write(p.star_tile_sound("custom_sound"))
 
     # Reading -------------------------------------------------------------
 
@@ -364,7 +515,9 @@ class DuploTrain:
         elif isinstance(msg, p.PortValue):
             self._on_port_value(msg)
         elif isinstance(msg, p.HubAction):
-            if msg.action in (p.HUB_ACTION_WILL_SWITCH_OFF, p.HUB_ACTION_WILL_DISCONNECT):
+            if msg.action == p.HUB_ACTION_BOOT_MODE and self._boot_mode is not None:
+                self._boot_mode.set()
+            elif msg.action in (p.HUB_ACTION_WILL_SWITCH_OFF, p.HUB_ACTION_WILL_DISCONNECT):
                 _LOGGER.info("%s: train is switching off", self.name)
         elif isinstance(msg, p.GenericError):
             _LOGGER.debug(
@@ -392,6 +545,9 @@ class DuploTrain:
         elif msg.port == p.PORT_MULTI and (motor := p.motor_event(msg.raw)) is not None:
             self.motor = motor
             self._notify()
+        elif msg.port == p.PORT_MULTI and (star := p.star_tile_event(msg.raw)) is not None:
+            self.star_tile = star
+            self._notify()
 
     # Diagnostics ---------------------------------------------------------
 
@@ -407,6 +563,11 @@ class DuploTrain:
             "measured_speed": self.measured_speed,
             "light": self.light,
             "volume": self.volume,
+            "star_tile": self.star_tile,
+            "custom_sound": self.custom_sound,
+            "upload_state": self.upload_state,
+            "upload_progress": self.upload_progress,
+            "upload_error": self.upload_error,
             "last_tile": self.last_tile,
             "last_tile_code": self.last_tile_code,
             "motor": self.motor,

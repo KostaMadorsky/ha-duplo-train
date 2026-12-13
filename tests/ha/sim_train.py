@@ -14,17 +14,61 @@ sys.path.insert(0, "/repo")
 
 from homeassistant.core import HomeAssistant  # noqa: E402
 
-from custom_components.duplo_train import protocol as p  # noqa: E402
+from custom_components.duplo_train import protocol as p, sound  # noqa: E402
 from custom_components.duplo_train.train import DuploTrain  # noqa: E402
 
 
 class FakeClient:
+    """LWP3 writes are recorded. The OAD service answers like the real hub did
+    in the capture of the DUPLO app sending a sound, and keeps what it gets."""
+
+    mtu_size = 247
+
     def __init__(self) -> None:
         self.writes: list[bytes] = []
+        self.train: DuploTrain | None = None
+        self.notify: dict[str, object] = {}
+        self.received: dict[int, bytes] = {}
+        self.image_length = 0
+        self.drop_block: int | None = None
+
+    def _send(self, uuid: str, data: str) -> None:
+        asyncio.get_running_loop().call_soon(self.notify[uuid], None, h(data))
+
+    async def start_notify(self, uuid, callback):
+        self.notify[uuid] = callback
+
+    async def stop_notify(self, uuid):
+        self.notify.pop(uuid, None)
 
     async def write_gatt_char(self, uuid, data, response=False):
-        assert uuid == p.CHARACTERISTIC_UUID and response is False
-        self.writes.append(bytes(data))
+        assert response is False
+        data = bytes(data)
+        if uuid == p.CHARACTERISTIC_UUID:
+            self.writes.append(data)
+            if data == p.boot_mode():
+                asyncio.get_running_loop().call_soon(self.train._on_notification, None, h("04 00 02 32"))
+        elif uuid == sound.OAD_CONTROL_UUID:
+            reply = {0x10: "10 09 04 16 ff", 0x01: "01 f4 00", 0x03: "12 00 00 00 00 00",
+                     0x04: "04 00", 0x05: "05 05"}[data[0]]
+            self._send(uuid, reply)
+        elif uuid == sound.OAD_IDENTIFY_UUID:
+            assert len(data) == 22
+            self.image_length = int.from_bytes(data[14:18], "little")
+            self._send(uuid, "00")
+        elif uuid == sound.OAD_BLOCK_UUID:
+            number = int.from_bytes(data[:4], "little")
+            if number == self.drop_block:
+                self.drop_block = None  # lost: ask again, as the hub does after 0.5 s
+                self._send(sound.OAD_CONTROL_UUID, f"12 00 {number.to_bytes(4, 'little').hex()}")
+                return
+            self.received[number] = data[4:]
+            if sum(map(len, self.received.values())) >= self.image_length:
+                self._send(sound.OAD_CONTROL_UUID, "12 0e 00 00 00 00")
+            else:
+                self._send(sound.OAD_CONTROL_UUID, f"12 00 {(number + 1).to_bytes(4, 'little').hex()}")
+        else:
+            raise AssertionError(uuid)
 
     async def disconnect(self):
         pass
@@ -38,6 +82,7 @@ async def main() -> None:
     hass = HomeAssistant(tempfile.mkdtemp())
     train = DuploTrain(hass, "AA:BB:CC:DD:EE:FF", "Test train", "model", enabled=True)
     client = FakeClient()
+    client.train = train
     train._client = client
     train.connected = True
     tiles: list[tuple[str, int]] = []
@@ -61,6 +106,42 @@ async def main() -> None:
     assert train.volume == 100
     await feed("06 00 01 12 06 32")
     assert train.volume == 50
+    client.writes.clear()
+
+    # Purple tile: chosen, and reported back by the hub on the EVENTS mode.
+    await train.async_set_star_tile("lullaby")
+    assert client.writes == [h("0b 00 81 34 11 51 01 06 01 03 00")], client.writes
+    await feed("08 00 45 34 02 a0 06 00")
+    assert train.star_tile == "custom_sound"
+    client.writes.clear()
+
+    # Sending a sound: block 5 is lost once and asked for again.
+    audio = bytes((128 + (i % 50) - 25) & 0xFF for i in range(30000))
+    client.drop_block = 5
+    await train.async_upload_sound(audio, "Test beep")
+    image = sound.build_image(audio)
+    got = b"".join(client.received[n] for n in sorted(client.received))
+    assert got == image, (len(got), len(image))
+    assert client.writes == [p.prepare_sound_upload(), p.boot_mode(), p.star_tile_sound("custom_sound")], client.writes
+    assert train.upload_state == "done" and train.upload_progress == 100
+    assert train.custom_sound == "Test beep" and train.star_tile == "custom_sound"
+    assert sound.OAD_CONTROL_UUID not in client.notify and sound.OAD_IDENTIFY_UUID not in client.notify
+    client.writes.clear()
+
+    # A hub that never gets ready: the send fails with a clear state.
+    async def silent_write(uuid, data, response=False):
+        client.writes.append(bytes(data))
+    real_write = client.write_gatt_char
+    client.write_gatt_char = silent_write
+    with patch("custom_components.duplo_train.train.UPLOAD_REPLY_TIMEOUT", 0.05):
+        try:
+            await train.async_upload_sound(audio, "Never")
+        except Exception as err:  # HomeAssistantError
+            assert "ready" in str(err), err
+        else:
+            raise AssertionError("expected an error")
+    assert train.upload_state == "failed" and train.custom_sound == "Test beep"
+    client.write_gatt_char = real_write
     client.writes.clear()
 
     # Attached ports as the real hub reports them: no discovery traffic.

@@ -85,6 +85,18 @@
           "purple_pink": "Purple pink",
           "dark_blue": "Dark blue"
         }
+      },
+      "star_tile": {
+        "name": "Purple tile",
+        "state": {
+          "default": "Default",
+          "beach": "Beach",
+          "cafe": "Café",
+          "lullaby": "Lullaby",
+          "birthday": "Birthday",
+          "weather_change": "Weather change",
+          "custom_sound": "My sound"
+        }
       }
     },
     "sensor": {

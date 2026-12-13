@@ -10,6 +10,19 @@
           "70": "mdi:volume-high"
         }
       }
+    },
+    "select": {
+      "star_tile": {
+        "default": "mdi:star",
+        "state": {
+          "custom_sound": "mdi:account-voice",
+          "lullaby": "mdi:music-note",
+          "birthday": "mdi:cake-variant",
+          "beach": "mdi:beach",
+          "cafe": "mdi:coffee",
+          "weather_change": "mdi:weather-partly-rainy"
+        }
+      }
     }
   }
 }

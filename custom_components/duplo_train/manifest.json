@@ -18,12 +18,13 @@
   "dependencies": [
     "bluetooth_adapters",
     "frontend",
-    "http"
+    "http",
+    "websocket_api"
   ],
   "documentation": "https://github.com/KostaMadorsky/ha-duplo-train",
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/KostaMadorsky/ha-duplo-train/issues",
   "requirements": [],
-  "version": "0.5.0"
+  "version": "0.6.0"
 }

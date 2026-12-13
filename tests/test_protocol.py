@@ -38,6 +38,17 @@ class OutgoingFrames(unittest.TestCase):
     def test_horn(self):
         self.assertEqual(p.horn(), h("0b 00 81 34 11 51 01 07 01 00 00"))
 
+    def test_star_tile(self):
+        # Sent by the DUPLO app after uploading a custom sound.
+        self.assertEqual(p.star_tile_sound("custom_sound"), h("0b 00 81 34 11 51 01 06 01 06 00"))
+        self.assertEqual(p.star_tile_sound("default"), h("0b 00 81 34 11 51 01 06 01 00 00"))
+        self.assertEqual(p.star_tile_event(h("02 a0 03 00")), "lullaby")
+        self.assertIsNone(p.star_tile_event(h("01 a0 64 00")))
+
+    def test_sound_upload_frames(self):
+        self.assertEqual(p.prepare_sound_upload(), h("0b 00 81 34 11 51 01 05 01 fe ca"))
+        self.assertEqual(p.boot_mode(), h("0c 00 10 4c 50 46 32 2d 42 6f 6f 74"))
+
     def test_battery(self):
         self.assertEqual(p.battery_request(), h("05 00 01 06 05"))
         self.assertEqual(p.battery_enable_updates(), h("05 00 01 06 02"))

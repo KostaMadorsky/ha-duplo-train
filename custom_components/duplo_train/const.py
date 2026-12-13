@@ -17,3 +17,9 @@ FRAME_HISTORY = 200
 # Battery percentage at or below which "Battery low" turns on, unless the hub's
 # own low-voltage alert has already said so.
 LOW_BATTERY_PERCENT = 20
+
+# Sending a custom sound: the whole transfer, one reply from the hub, and the
+# wait for its next block request (it asks again every 0.5 s after a loss).
+UPLOAD_TIMEOUT = 120.0
+UPLOAD_REPLY_TIMEOUT = 5.0
+UPLOAD_BLOCK_TIMEOUT = 10.0

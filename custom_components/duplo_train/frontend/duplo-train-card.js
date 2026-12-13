@@ -32,7 +32,7 @@
       const cls = hass.states[id]?.attributes?.device_class;
       const key = entry.translation_key;
       if (domain === 'number') found[key === 'volume' ? 'volume' : 'speed'] = id;
-      else if (domain === 'select') found.light = id;
+      else if (domain === 'select') found[key === 'star_tile' ? 'starTile' : 'light'] = id;
       else if (domain === 'event') found.tile = id;
       else if (domain === 'switch') found.control = id;
       else if (domain === 'button' && key) found[key] = id;
@@ -54,6 +54,11 @@
     return [...ids];
   }
 
+  // What the purple tile can play, in the order of the DUPLO app.
+  const STAR_SOUNDS = [
+    ['default', 'Default'], ['beach', 'Beach'], ['cafe', 'Café'], ['lullaby', 'Lullaby'],
+    ['birthday', 'Birthday'], ['weather_change', 'Weather'], ['custom_sound', 'My sound'],
+  ];
   const STEP = 5;          // throttle and step-button increment, %
   const SEND_MS = 200;     // at most one speed command per this while dragging
   const HOLD_MS = 1500;    // ignore the train's reports this long after a local change
@@ -197,6 +202,54 @@
     input.volume { width: 100%; height: 32px; margin: 0; accent-color: #ffd84a; }
     .vol-value { font: 700 16px/1 ui-monospace, Menlo, Consolas, monospace; text-align: right; }
     .settings .sub:empty { display: none; }
+    .group { margin-top: 14px; padding-top: 12px; border-top: 1px solid #2b313a; }
+    .setting-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+    .setting-row .setting-name { flex: none; }
+    .setting-hint { font-size: 12px; color: #a9b0ba; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .star-wrap { container-type: inline-size; }
+    .star-sounds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    @container (max-width: 330px) { .star-sounds { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .chip { height: 40px; border-radius: 12px; padding: 0 4px; background: #2b313a; color: #e9e6df; font-weight: 700;
+      font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 3px 0 #0b0d10; }
+    .chip[aria-pressed="true"] { background: #8467f2; color: #fff; box-shadow: 0 3px 0 #4a36a8; }
+    .chip:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #0b0d10; }
+    .sound-list { display: flex; flex-direction: column; gap: 6px; height: 236px; overflow-y: auto; padding-right: 2px;
+      overscroll-behavior: contain; }
+    .sound { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 10px; flex: none;
+      padding: 4px; border-radius: 12px; background: #1b2027; border: 2px solid transparent; cursor: pointer; }
+    .sound[aria-selected="true"] { border-color: #ffd84a; background: #232a33; }
+    .sname { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .smeta { font-size: 11px; color: #a9b0ba; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .round { width: 40px; height: 40px; border-radius: 50%; padding: 0; background: #2b313a; color: #e9e6df;
+      display: flex; align-items: center; justify-content: center; flex: none; }
+    .round svg { width: 20px; height: 20px; }
+    .round.play { background: #3ddc63; color: #062b12; }
+    .round.play.playing { background: #ff9a6c; color: #3a1300; }
+    .round.del { background: transparent; color: #a9b0ba; }
+    .round.blank { visibility: hidden; }
+    .add-row, .draft-row { display: grid; gap: 8px; margin-top: 8px; height: 44px; align-items: center; }
+    .add-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .draft-row { grid-template-columns: 40px minmax(0, 1fr) 72px 40px; }
+    .add-row[hidden], .draft-row[hidden] { display: none; }
+    .pill-btn { height: 44px; border-radius: 22px; padding: 0 10px; background: #2b313a; color: #e9e6df; font-weight: 800;
+      font-size: 13px; letter-spacing: .5px; display: flex; align-items: center; justify-content: center; gap: 6px;
+      white-space: nowrap; box-shadow: 0 3px 0 #0b0d10; }
+    .pill-btn svg { width: 18px; height: 18px; flex: none; }
+    .pill-btn.recording { background: #ff3b30; color: #fff; }
+    .pill-btn.save { background: #ffd84a; color: #3a2a00; }
+    .pill-btn:active:not(:disabled), .round:active:not(:disabled) { transform: translateY(2px); }
+    input.sound-name { height: 40px; min-width: 0; box-sizing: border-box; border-radius: 10px; border: 1px solid #3a3f47;
+      background: #1b2027; color: #e9e6df; padding: 0 10px; font: inherit; font-size: 14px; }
+    .send { width: 100%; height: 52px; margin-top: 10px; border-radius: 26px; font-weight: 800; font-size: 15px; letter-spacing: 1px;
+      background: radial-gradient(circle at 50% 35%, #a58bff, #6a4fe0); color: #fff; box-shadow: 0 4px 0 #3b2a8f;
+      display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .send svg { width: 20px; height: 20px; }
+    .send:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #3b2a8f; }
+    .progress { height: 8px; margin-top: 10px; border-radius: 4px; background: #2b313a; overflow: hidden; }
+    .progress > div { height: 100%; width: 0; background: #a58bff; transition: width .3s; }
+    .progress.failed > div { background: #ff3b30; }
+    .send-status { min-height: 32px; margin-top: 6px; font-size: 12px; line-height: 16px; color: #a9b0ba; }
+    .send-status.error { color: #ff8a80; }
     .asleep { margin: 0 18px 14px; padding: 10px 12px; border-radius: 10px; background: #2a2f37; color: #ffd84a;
       font-size: 13px; }
     .asleep[hidden] { display: none; }
@@ -205,6 +258,14 @@
 
   const ICON_HORN = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 10v4h4l5 4V6L7 10H3zm13.5 2A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
   const ICON_GEAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54a7.3 7.3 0 0 0-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>';
+  const svg = (d) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
+  const ICON_PLAY = svg('M8 5v14l11-7z');
+  const ICON_HALT = svg('M7 7h10v10H7z');
+  const ICON_MIC = svg('M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z');
+  const ICON_FILE = svg('M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z');
+  const ICON_TRASH = svg('M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z');
+  const ICON_CLOSE = svg('M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z');
+  const ICON_SEND = svg('M2 21l21-9L2 3v7l15 2-15 2z');
   const ICON_STOP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5h8l3 3v8l-3 3H8l-3-3V8z"/></svg>';
 
   function dial() {
@@ -296,6 +357,33 @@
               <span class="vol-value">–</span>
             </div>
             <div class="sub settings-note"></div>
+            <div class="sound-settings">
+              <div class="group">
+                <div class="setting-row"><span class="setting-name">Purple tile</span>
+                  <span class="setting-hint">Plays on the star tile</span></div>
+                <div class="star-wrap"><div class="star-sounds">${STAR_SOUNDS.map(([key, label]) =>
+                  `<button class="chip" data-star="${key}" aria-pressed="false">${label}</button>`).join('')}</div></div>
+              </div>
+              <div class="group">
+                <div class="setting-row"><span class="setting-name">My sound</span>
+                  <span class="setting-hint on-train"></span></div>
+                <div class="sound-list" role="listbox" aria-label="Sounds"></div>
+                <div class="add-row">
+                  <button class="pill-btn rec">${ICON_MIC}<span>RECORD</span></button>
+                  <button class="pill-btn file">${ICON_FILE}<span>FILE</span></button>
+                </div>
+                <div class="draft-row" hidden>
+                  <button class="round play draft-play" aria-label="Listen to the new sound">${ICON_PLAY}</button>
+                  <input class="sound-name" maxlength="40" aria-label="Name of the new sound" placeholder="Name">
+                  <button class="pill-btn save">SAVE</button>
+                  <button class="round draft-close" aria-label="Discard the new sound">${ICON_CLOSE}</button>
+                </div>
+                <input class="file-input" type="file" accept="audio/*" hidden>
+                <button class="send">${ICON_SEND}SEND TO TRAIN</button>
+                <div class="progress"><div></div></div>
+                <div class="send-status"></div>
+              </div>
+            </div>
           </div>
           <div class="asleep" hidden>Asleep or out of range. Press the button on top of the train to wake it.</div>
           <div class="console">
@@ -340,6 +428,11 @@
         tileName: $('.tile-name'), tileWhen: $('.tile-when'), sw: $('.switch'),
         gear: $('.gear'), settings: $('.settings'), volume: $('.volume'), volValue: $('.vol-value'),
         volDown: $('.vol-down'), volUp: $('.vol-up'), tryHorn: $('.try'), note: $('.settings-note'),
+        soundSettings: $('.sound-settings'), chips: [...this.shadowRoot.querySelectorAll('.chip')],
+        onTrain: $('.on-train'), soundList: $('.sound-list'), addRow: $('.add-row'), rec: $('.rec'),
+        file: $('.file'), fileInput: $('.file-input'), draftRow: $('.draft-row'), draftPlay: $('.draft-play'),
+        draftName: $('.sound-name'), save: $('.save'), draftClose: $('.draft-close'), send: $('.send'),
+        progress: $('.progress'), bar: $('.progress > div'), status: $('.send-status'),
       };
       const call = (domain, service, data) => this._hass.callService(domain, service, data);
       const e = () => findEntities(this._hass, this._deviceId);
@@ -406,6 +499,10 @@
       this._el.volDown.addEventListener('click', () => setVolume(Number(vol.value) - STEP));
       this._el.volUp.addEventListener('click', () => setVolume(Number(vol.value) + STEP));
       this._el.tryHorn.addEventListener('click', () => call('button', 'press', { entity_id: e().horn }));
+      for (const b of this._el.chips) {
+        b.addEventListener('click', () => call('select', 'select_option', { entity_id: e().starTile, option: b.dataset.star }));
+      }
+      this._setupSounds();
       this._built = true;
       this._tileLog = new Map();
       this._loadTileHistory(ents.tile);
@@ -461,6 +558,283 @@
       el.tileWhen.textContent = ago(latest[0]);
     }
 
+    // Sound library ------------------------------------------------------
+
+    _setupSounds() {
+      const el = this._el;
+      this._sounds = [];
+      this._wavUrls = new Map();
+      this._draft = null;
+      this._message = null;
+      el.soundList.addEventListener('click', (ev) => {
+        const row = ev.target.closest('.sound');
+        if (!row) return;
+        const id = row.dataset.id;
+        if (ev.target.closest('.play')) this._preview(id);
+        else if (ev.target.closest('.del')) this._deleteSound(id);
+        else { this._selected = id; this._renderSounds(); this._updateSend(); }
+      });
+      el.rec.addEventListener('click', () => (this._recorder ? this._stopRecording() : this._record()));
+      el.file.addEventListener('click', () => el.fileInput.click());
+      el.fileInput.addEventListener('change', async () => {
+        const file = el.fileInput.files?.[0];
+        el.fileInput.value = '';
+        if (!file) return;
+        await this._makeDraft(await file.arrayBuffer(), file.name.replace(/\.[^.]+$/, ''));
+      });
+      el.draftPlay.addEventListener('click', () => this._preview('draft'));
+      el.draftClose.addEventListener('click', () => this._closeDraft());
+      el.save.addEventListener('click', () => this._saveDraft());
+      el.draftName.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') this._saveDraft(); });
+      el.send.addEventListener('click', () => this._sendSound());
+      this._loadSounds();
+    }
+
+    async _loadSounds(select) {
+      if (!this._hass.callWS) return;
+      try {
+        const result = await this._hass.callWS({ type: `${DOMAIN}/sounds` });
+        this._sounds = result.sounds || [];
+        this._sampleRate = result.sample_rate;
+        this._maxSamples = result.max_samples;
+      } catch (err) {
+        this._sounds = [];
+        this._say(`Couldn't load the sounds: ${err.message || err}`, true);
+      }
+      if (select) this._selected = select;
+      if (!this._sounds.some((s) => s.id === this._selected)) this._selected = this._sounds[0]?.id;
+      this._renderSounds();
+      this._updateSend();
+    }
+
+    _renderSounds() {
+      const list = this._el.soundList;
+      const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      list.innerHTML = this._sounds.map((s) => `
+        <div class="sound" role="option" data-id="${esc(s.id)}" aria-selected="${s.id === this._selected}">
+          <button class="round play${this._playing === s.id ? ' playing' : ''}" aria-label="Listen to ${esc(s.name)}">${this._playing === s.id ? ICON_HALT : ICON_PLAY}</button>
+          <div><div class="sname">${esc(s.name)}</div>
+            <div class="smeta">${s.seconds ? `${s.seconds} s · ` : ''}${s.builtin ? 'Built in' : 'Yours'}</div></div>
+          <button class="round del${s.builtin ? ' blank' : ''}" aria-label="Delete ${esc(s.name)}"${s.builtin ? ' tabindex="-1" aria-hidden="true"' : ''}>${ICON_TRASH}</button>
+        </div>`).join('') || '<div class="smeta">No sounds yet.</div>';
+    }
+
+    async _preview(id) {
+      if (this._audio) {
+        this._audio.pause();
+        const was = this._playing;
+        this._stopPreview();
+        if (was === id) return;
+      }
+      let url;
+      try {
+        if (id === 'draft') url = this._draft?.url;
+        else {
+          url = this._wavUrls.get(id);
+          if (!url) {
+            const { wav } = await this._hass.callWS({ type: `${DOMAIN}/sounds/get`, sound_id: id });
+            url = URL.createObjectURL(new Blob([Uint8Array.from(atob(wav), (c) => c.charCodeAt(0))], { type: 'audio/wav' }));
+            this._wavUrls.set(id, url);
+          }
+        }
+      } catch (err) {
+        this._say(`Couldn't play the sound: ${err.message || err}`, true);
+        return;
+      }
+      if (!url) return;
+      this._audio = new Audio(url);
+      this._playing = id;
+      this._audio.addEventListener('ended', () => this._stopPreview());
+      this._audio.play().catch(() => this._stopPreview());
+      this._showPlaying();
+    }
+
+    _stopPreview() {
+      this._audio = null;
+      this._playing = null;
+      this._showPlaying();
+    }
+
+    _showPlaying() {
+      const mark = (b, on) => { b.classList.toggle('playing', on); b.innerHTML = on ? ICON_HALT : ICON_PLAY; };
+      for (const row of this._el.soundList.querySelectorAll('.sound')) mark(row.querySelector('.play'), this._playing === row.dataset.id);
+      mark(this._el.draftPlay, this._playing === 'draft');
+    }
+
+    async _deleteSound(id) {
+      const s = this._sounds.find((x) => x.id === id);
+      if (!s || s.builtin || !window.confirm(`Delete "${s.name}"?`)) return;
+      try {
+        await this._hass.callWS({ type: `${DOMAIN}/sounds/delete`, sound_id: id });
+      } catch (err) {
+        this._say(`Couldn't delete it: ${err.message || err}`, true);
+      }
+      await this._loadSounds();
+    }
+
+    async _record() {
+      const el = this._el;
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        this._say("This browser can't record here. Recording needs the HTTPS address and microphone access.", true);
+        return;
+      }
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        this._say('Allow the microphone to record a sound.', true);
+        return;
+      }
+      const chunks = [];
+      const recorder = new MediaRecorder(stream);
+      this._recorder = recorder;
+      recorder.addEventListener('dataavailable', (ev) => { if (ev.data.size) chunks.push(ev.data); });
+      recorder.addEventListener('stop', async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        clearInterval(this._recTimer);
+        this._recorder = null;
+        el.rec.classList.remove('recording');
+        el.rec.innerHTML = `${ICON_MIC}<span>RECORD</span>`;
+        const blob = new Blob(chunks, { type: recorder.mimeType });
+        await this._makeDraft(await blob.arrayBuffer(), 'My recording');
+      });
+      const seconds = Math.floor((this._maxSamples || 110208) / (this._sampleRate || 22050));
+      let left = seconds;
+      const show = () => { el.rec.innerHTML = `${ICON_HALT}<span>STOP ${left}</span>`; };
+      el.rec.classList.add('recording');
+      show();
+      this._say('Recording… make your sound now.');
+      recorder.start();
+      this._recTimer = setInterval(() => {
+        left -= 1;
+        if (left <= 0) this._stopRecording(); else show();
+      }, 1000);
+    }
+
+    _stopRecording() {
+      clearInterval(this._recTimer);
+      if (this._recorder?.state === 'recording') this._recorder.stop();
+    }
+
+    // Turns any audio the browser can decode into what the train plays:
+    // mono, 22,050 Hz, unsigned 8-bit, quiet ends trimmed, at most 5 s, as loud as it goes.
+    async _makeDraft(buffer, name) {
+      const rate = this._sampleRate || 22050, max = this._maxSamples || 110208;
+      let samples;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new Ctx();
+        const decoded = await ctx.decodeAudioData(buffer.slice(0));
+        ctx.close?.();
+        const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);
+        const src = off.createBufferSource();
+        src.buffer = decoded;
+        src.connect(off.destination);
+        src.start();
+        samples = (await off.startRendering()).getChannelData(0);
+      } catch (err) {
+        this._say("Couldn't read that sound. Try an MP3, WAV or M4A file.", true);
+        return;
+      }
+      let peak = 0;
+      for (const v of samples) peak = Math.max(peak, Math.abs(v));
+      if (peak < 0.003) { this._say('That sound is silent.', true); return; }
+      const loud = Math.max(peak * 0.04, 0.003);
+      let start = samples.findIndex((v) => Math.abs(v) > loud);
+      let end = samples.length;
+      while (end > start && Math.abs(samples[end - 1]) <= loud) end -= 1;
+      start = Math.max(0, start - Math.round(rate * 0.03));
+      end = Math.min(samples.length, end + Math.round(rate * 0.05), start + max);
+      const cut = samples.slice(start, end);
+      const fade = Math.min(Math.round(rate * 0.04), cut.length);
+      for (let i = 0; i < fade; i += 1) cut[cut.length - 1 - i] *= i / fade;
+      let top = 0;
+      for (const v of cut) top = Math.max(top, Math.abs(v));
+      const gain = Math.min(0.98 / (top || 1), 30);
+      const u8 = new Uint8Array(cut.length);
+      for (let i = 0; i < cut.length; i += 1) {
+        const v = Math.tanh(1.5 * cut[i] * gain) / Math.tanh(1.5);
+        u8[i] = Math.max(0, Math.min(255, Math.round(128 + v * 127)));
+      }
+      if (this._draft?.url) URL.revokeObjectURL(this._draft.url);
+      this._draft = { audio: u8, url: URL.createObjectURL(new Blob([wavFile(u8, rate)], { type: 'audio/wav' })) };
+      this._el.draftName.value = (name || 'My sound').slice(0, 40);
+      this._el.addRow.hidden = true;
+      this._el.draftRow.hidden = false;
+      this._say(`New sound, ${(u8.length / rate).toFixed(1)} s. Listen to it, name it and save it.`);
+      this._preview('draft');
+    }
+
+    _closeDraft() {
+      if (this._playing === 'draft') { this._audio?.pause(); this._stopPreview(); }
+      if (this._draft?.url) URL.revokeObjectURL(this._draft.url);
+      this._draft = null;
+      this._el.draftRow.hidden = true;
+      this._el.addRow.hidden = false;
+      this._say(null);
+    }
+
+    async _saveDraft() {
+      if (!this._draft) return;
+      const name = this._el.draftName.value.trim() || 'My sound';
+      this._el.save.disabled = true;
+      try {
+        const { sound } = await this._hass.callWS({ type: `${DOMAIN}/sounds/add`, name, audio: base64(this._draft.audio) });
+        this._closeDraft();
+        await this._loadSounds(sound.id);
+        this._say(`Saved "${sound.name}". Press Send to train to put it on the train.`);
+      } catch (err) {
+        this._say(`Couldn't save it: ${err.message || err}`, true);
+      } finally {
+        this._el.save.disabled = false;
+      }
+    }
+
+    async _sendSound() {
+      if (!this._selected) return;
+      this._say(null);
+      this._sendStarted = Date.now();
+      this._updateSend();
+      try {
+        await this._hass.callWS({ type: `${DOMAIN}/sounds/send`, device_id: this._deviceId, sound_id: this._selected });
+      } catch (err) {
+        this._sendStarted = 0;
+        this._say(err.message || String(err), true);
+      }
+    }
+
+    _say(text, error = false) {
+      this._message = text ? { text, error } : null;
+      this._updateSend();
+    }
+
+    // The send button, progress bar and status line, from the purple tile entity's attributes.
+    _updateSend() {
+      const el = this._el, hass = this._hass;
+      if (!el?.send) return;
+      const ents = findEntities(hass, this._deviceId);
+      const attrs = hass.states[ents.starTile]?.attributes || {};
+      const connected = hass.states[ents.connected]?.state === 'on';
+      const sending = attrs.upload === 'sending';
+      if (sending || Date.now() - (this._sendStarted || 0) > 5000) this._sendStarted = sending ? this._sendStarted : 0;
+      const busy = sending || !!this._sendStarted;
+      const chosen = this._sounds.find((s) => s.id === this._selected);
+      el.send.disabled = !connected || busy || !chosen;
+      el.onTrain.textContent = attrs.custom_sound ? `On the train: ${attrs.custom_sound}` : '';
+      el.progress.classList.toggle('failed', attrs.upload === 'failed');
+      el.bar.style.width = `${sending ? attrs.upload_progress || 0 : attrs.upload === 'done' || attrs.upload === 'failed' ? 100 : 0}%`;
+      let text = '', error = false;
+      if (sending) text = `Sending… ${attrs.upload_progress || 0}%. Keep the train awake and close by.`;
+      else if (this._sendStarted) text = 'Getting the train ready…';
+      else if (this._message) ({ text, error } = this._message);
+      else if (attrs.upload === 'done') text = `Sent. Drive over the purple tile to hear "${attrs.custom_sound}".`;
+      else if (attrs.upload === 'failed') { text = `Couldn't send it: ${attrs.upload_error || 'the train stopped answering'}. Try again.`; error = true; }
+      else if (!connected) text = 'Wake the train to send a sound to it.';
+      else if (chosen) text = `Sends "${chosen.name}" and sets the purple tile to My sound. Takes about 20 seconds.`;
+      el.status.textContent = text;
+      el.status.classList.toggle('error', error);
+    }
+
     _showSpeed(v) {
       const angle = Math.max(-100, Math.min(100, v)) / 100 * 120;
       this._el.needle.setAttribute('transform', `rotate(${angle} 100 100)`);
@@ -506,6 +880,18 @@
         if (volume !== null) el.volume.value = String(volume);
         el.volValue.textContent = volume === null ? '–' : `${Math.round(volume)}%`;
       }
+      el.soundSettings.hidden = !ents.starTile;
+      const star = hass.states[ents.starTile]?.state;
+      const sendingNow = hass.states[ents.starTile]?.attributes?.upload === 'sending';
+      for (const b of el.chips) {
+        b.setAttribute('aria-pressed', String(b.dataset.star === star));
+        b.disabled = !connected || sendingNow;
+      }
+      if (this._lastSent !== hass.states[ents.starTile]?.attributes?.upload) {
+        if (sendingNow) this._message = null;
+        this._lastSent = hass.states[ents.starTile]?.attributes?.upload;
+      }
+      this._updateSend();
       el.note.textContent = !ents.volume ? 'Update the DUPLO Train integration to change the volume.'
         : connected ? '' : 'Wake the train to change its settings.';
       el.sw.setAttribute('aria-checked', String(enabled));
@@ -523,6 +909,24 @@
       this._logTile(fired?.attributes?.event_type || hass.states[ents.lastTile]?.state, fired?.state);
       this._renderTiles();
     }
+  }
+
+  // A WAV file of unsigned 8-bit mono samples.
+  function wavFile(u8, rate) {
+    const buf = new ArrayBuffer(44 + u8.length), v = new DataView(buf);
+    const text = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+    text(0, 'RIFF'); v.setUint32(4, 36 + u8.length, true); text(8, 'WAVEfmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    text(36, 'data'); v.setUint32(40, u8.length, true);
+    new Uint8Array(buf, 44).set(u8);
+    return buf;
+  }
+
+  function base64(u8) {
+    let s = '';
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+    return btoa(s);
   }
 
   function ago(ms) {

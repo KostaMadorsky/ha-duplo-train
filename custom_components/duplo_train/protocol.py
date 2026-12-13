@@ -71,6 +71,22 @@ ALERT_OP_UPDATE = 0x04
 
 HUB_ACTION_WILL_SWITCH_OFF = 0x30
 HUB_ACTION_WILL_DISCONNECT = 0x31
+HUB_ACTION_BOOT_MODE = 0x32  # the hub is ready for an OAD upload
+
+MSG_BOOT_MODE = 0x10
+
+# What the train plays when it drives over the purple (star) tile, as the
+# DUPLO app's SpecialActionBrickBehaviour names them. custom_sound plays the
+# sound last sent to the train.
+STAR_TILE_SOUNDS: dict[str, int] = {
+    "default": 0,
+    "beach": 1,
+    "cafe": 2,
+    "lullaby": 3,
+    "birthday": 4,
+    "weather_change": 5,
+    "custom_sound": 6,
+}
 
 LIGHT_COLOURS: dict[str, int] = {
     "off": 0x00,
@@ -127,6 +143,26 @@ def horn() -> bytes:
     return _frame(
         MSG_PORT_OUTPUT_COMMAND, PORT_MULTI, 0x11, 0x51, 0x01, 0x07, 0x01, 0x00, 0x00
     )
+
+
+def _multi(sub: int, a: int, b: int) -> bytes:
+    """A command to the multi port: sub-command, then two bytes."""
+    return _frame(MSG_PORT_OUTPUT_COMMAND, PORT_MULTI, 0x11, 0x51, 0x01, sub, 0x01, a, b)
+
+
+def star_tile_sound(name: str) -> bytes:
+    """Choose what the purple tile plays (a key of STAR_TILE_SOUNDS)."""
+    return _multi(0x06, STAR_TILE_SOUNDS[name], 0x00)
+
+
+def prepare_sound_upload() -> bytes:
+    """Tell the hub a sound is coming, as the app does before boot mode."""
+    return _multi(0x05, 0xFE, 0xCA)
+
+
+def boot_mode() -> bytes:
+    """Open the hub's OAD service for an upload. The hub stays connected."""
+    return _frame(MSG_BOOT_MODE, *b"LPF2-Boot")
 
 
 def battery_enable_updates() -> bytes:
@@ -322,6 +358,15 @@ def decode_signed(raw: bytes) -> int | None:
         return None
     size = 4 if len(raw) >= 4 else 2 if len(raw) >= 2 else 1
     return int.from_bytes(raw[:size], "little", signed=True)
+
+
+def star_tile_event(raw: bytes) -> str | None:
+    """The purple tile's sound from an EVENTS value on port 0x34, e.g. 02 a0 06 00."""
+    if len(raw) >= 3 and raw[0] == 0x02 and raw[1] == 0xA0:
+        for name, value in STAR_TILE_SOUNDS.items():
+            if value == raw[2]:
+                return name
+    return None
 
 
 def motor_event(raw: bytes) -> int | None:

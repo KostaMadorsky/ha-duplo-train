@@ -1,0 +1,114 @@
+[
+  {
+    "id": "steam_whistle",
+    "name": "Steam whistle",
+    "file": "steam_whistle.wav",
+    "seconds": 5.0,
+    "credit": "Work With Sounds / Konrad Gutkowski",
+    "license": "CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:WWS_SteamWhistle.ogg"
+  },
+  {
+    "id": "steam_toot",
+    "name": "Steam toot",
+    "file": "steam_toot.wav",
+    "seconds": 3.4,
+    "credit": "Alex Alex Lep",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Parovoz_sound.ogg"
+  },
+  {
+    "id": "steam_chug",
+    "name": "Steam train chugging",
+    "file": "steam_chug.wav",
+    "seconds": 5.0,
+    "credit": "aradlaw",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Steam_engine.ogg"
+  },
+  {
+    "id": "steam_departure",
+    "name": "All aboard!",
+    "file": "steam_departure.wav",
+    "seconds": 5.0,
+    "credit": "Work With Sounds / Konrad Gutkowski; aradlaw",
+    "license": "CC BY 4.0; Public domain",
+    "source": [
+      "https://commons.wikimedia.org/wiki/File:WWS_SignallingWhistle.ogg",
+      "https://commons.wikimedia.org/wiki/File:WWS_SteamWhistle.ogg",
+      "https://commons.wikimedia.org/wiki/File:Steam_engine.ogg"
+    ]
+  },
+  {
+    "id": "big_steam",
+    "name": "Big steam engine",
+    "file": "big_steam.wav",
+    "seconds": 5.0,
+    "credit": "SCHolar44",
+    "license": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:South_Australian_Railways_Garratt_406_starts_off.ogg"
+  },
+  {
+    "id": "steam_start",
+    "name": "Steam engine pulling away",
+    "file": "steam_start.wav",
+    "seconds": 5.0,
+    "credit": "Work With Sounds / Technical Museum of Slovenia",
+    "license": "CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:WWS_SteamlocomotiveS06-0188211starting.ogg"
+  },
+  {
+    "id": "mountain_train",
+    "name": "Mountain railway",
+    "file": "mountain_train.wav",
+    "seconds": 5.0,
+    "credit": "Audrius Meskauskas",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Cogwheel_loco_Rigi_vsb.ogg"
+  },
+  {
+    "id": "diesel_horn",
+    "name": "Diesel horn",
+    "file": "diesel_horn.wav",
+    "seconds": 2.55,
+    "credit": "HarveyHenkelmann",
+    "license": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Nathan_P5.ogg"
+  },
+  {
+    "id": "air_horn",
+    "name": "Air horn",
+    "file": "air_horn.wav",
+    "seconds": 4.4,
+    "credit": "HarveyHenkelmann",
+    "license": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:AirChime_K5LA.ogg"
+  },
+  {
+    "id": "short_horn",
+    "name": "Short horn",
+    "file": "short_horn.wav",
+    "seconds": 3.0,
+    "credit": "Alex Alex Lep",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Teplovoz_sound.ogg"
+  },
+  {
+    "id": "guard_whistle",
+    "name": "Guard's whistle",
+    "file": "guard_whistle.wav",
+    "seconds": 2.8,
+    "credit": "Work With Sounds / Konrad Gutkowski",
+    "license": "CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:WWS_SignallingWhistle.ogg"
+  },
+  {
+    "id": "clickety_clack",
+    "name": "Clickety-clack",
+    "file": "clickety_clack.wav",
+    "seconds": 5.0,
+    "credit": "Cassiopeia sweet",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Rail_Joint_sound_OER_VSE.ogg"
+  }
+]

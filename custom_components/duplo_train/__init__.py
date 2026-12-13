@@ -14,8 +14,9 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from . import protocol as p
+from . import protocol as p, websocket
 from .const import CONF_ENABLED, CONF_HUB_MAC, CONF_SYSTEM_TYPE, DOMAIN
+from .library import SoundLibrary
 from .train import DuploTrain
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -36,7 +37,11 @@ type DuploConfigEntry = ConfigEntry[DuploTrain]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Serve the cab card and load it on every dashboard."""
+    """Serve the cab card, load it on every dashboard, and open the sound library."""
+    library = SoundLibrary(hass)
+    await library.async_load()
+    hass.data[DOMAIN] = library
+    websocket.async_register(hass)
     await hass.http.async_register_static_paths(
         [StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=False)]
     )
@@ -67,6 +72,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DuploConfigEntry) -> boo
         key=entry.unique_id or address,
         on_hub_mac=remember_hub_mac,
     )
+    train.custom_sound = hass.data[DOMAIN].train_sound(train.key)
     entry.runtime_data = train
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

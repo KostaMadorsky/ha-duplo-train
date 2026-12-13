@@ -19,6 +19,7 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 | `button.<train>_horn` | Horn. |
 | `number.<train>_volume` | Speaker volume for the horn and the tiles' sounds, 0 to 100 % in 5 % steps (configuration). It's a setting of the train itself, read when Home Assistant connects; trains come set to 50 %. |
 | `select.<train>_light` | Front light colour, or off. Shows the last colour set. |
+| `select.<train>_purple_tile` | What the purple (star) tile plays: Default, Beach, Café, Lullaby, Birthday, Weather change or My sound (configuration). The train reports it whenever it changes. Its attributes say which custom sound is on the train (`custom_sound`, as last sent from Home Assistant) and how sending one is going (`upload`: idle, sending, done or failed; `upload_progress`; `upload_error`). |
 | `event.<train>_tile` | Fires once per action tile the train drives over. The event type is the tile; `code` is the reader's raw value. |
 | `sensor.<train>_last_tile` | The last tile read. |
 | `sensor.<train>_battery` | Battery %, pushed by the train. Readings taken while it's moving are ignored, because the voltage sags under load. Keeps the last reading while the train sleeps and across restarts. |
@@ -29,7 +30,7 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 | `binary_sensor.<train>_connectivity` | Whether Home Assistant is connected. |
 | `switch.<train>_home_assistant_control` | Off disconnects and stops reconnecting. |
 
-The controls are unavailable while the train isn't connected. The hub has no speaker port, so the only sound Home Assistant can play is the horn; the train plays its other sounds itself for each tile.
+The controls are unavailable while the train isn't connected. The hub has no speaker port and no command to play a sound, so the only sound Home Assistant can play on demand is the horn; the train plays its other sounds itself for each tile, and a custom sound only on the purple tile.
 
 ## Action tiles
 
@@ -63,7 +64,17 @@ The hub (advertised system type `0x21`) reports these ports:
 
 There is no speaker port `0x01`: writes to it return error `0x06`.
 
-Hub property `0x12` is the speaker volume, 0 to 100 (`0x32`, 50 %, out of the box): set it with `06 00 01 12 01 <volume>` and read it with `05 00 01 12 05`, which the hub answers with `06 00 01 12 06 <volume>`. It changes how loud the horn and the tiles' sounds are. The hub also offers TI's firmware-update (OAD) service `f000ffc0-0451-4000-b000-000000000000`; the integration never touches it.
+Hub property `0x12` is the speaker volume, 0 to 100 (`0x32`, 50 %, out of the box): set it with `06 00 01 12 01 <volume>` and read it with `05 00 01 12 05`, which the hub answers with `06 00 01 12 06 <volume>`. It changes how loud the horn and the tiles' sounds are. Port `0x34` mode 1 (EVENTS) reports the purple tile's sound as `02 a0 <sound> 00`; `0b 00 81 34 11 51 01 06 01 <sound> 00` sets it (0 Default, 1 Beach, 2 Café, 3 Lullaby, 4 Birthday, 5 Weather change, 6 custom sound).
+
+A custom sound goes to the train over TI's OAD service `f000ffc0-0451-4000-b000-000000000000`, the way the LEGO app sends one (captured from the app on 2026-12-12):
+
+1. LWP3 `0b 00 81 34 11 51 01 05 01 fe ca`, then boot mode `0c 00 10` + `LPF2-Boot`. The hub answers with hub action `0x32` and stays connected.
+2. On the control point `ffc5`: `10` (answer `10 09 04 16 ff`), then `01`, which answers with the block size (`01 f4 00`, 244).
+3. The 22-byte image identify on `ffc1` (answer `00`), then `03` on `ffc5`.
+4. The hub asks for each block with `12 00 <block, u32>` on `ffc5`, and again after 0.5 s if one is lost. Each block goes to `ffc2` as the block number (u32) and 240 bytes of the image. `12 0e …` means it has the whole image.
+5. `04` (answer `04 00`) and `05` (answer `05 05`) on `ffc5`, then the purple tile set to 6.
+
+The image is a TI OAD image (`LEGO 33`, image type `0x11`) with a CRC32 of everything from byte 12, a security segment that is the same in every image the app sends, an asset table, and the audio: unsigned 8-bit mono PCM at 22,050 Hz, at most 5 s, padded to 128 samples. `sound.py` rebuilds the app's image byte for byte. Every write, including the blocks, is a write without response.
 
 Sources: [micschr0/duplo-train-10427-ble2mqtt](https://github.com/micschr0/duplo-train-10427-ble2mqtt) and [stasfeelin/duplo-train](https://github.com/stasfeelin/duplo-train) (both MIT) for the motor, light and horn frames; [codecat's 2025 train notes](https://codecat.io/projects/lego-train/train-2025/) for the TAG port; LEGO's [Wireless Protocol 3.0 specification](https://lego.github.io/lego-ble-wireless-protocol-docs/).
 
@@ -81,17 +92,22 @@ One card controls one train; add a card per train. It shows:
 - a speedometer: the large number is POWER, what the motor is given; SPEED below it is how fast the wheels actually turn (the train's speedometer), which lags behind under load
 - a throttle lever in 5 % steps, with ▲ +5 and ▼ −5 buttons. The speed is sent while the lever moves (at most every 200 ms), so the train speeds up as you drag. The lever follows the train when it's pushed by hand or a tile changes its speed
 - STOP and HORN buttons and the headlight colours
-- a ⚙ button next to the lights at the top, which opens the train's settings: the volume, with − and + buttons in 5 % steps, and TRY, which sounds the horn so you can hear it
+- a ⚙ button next to the lights at the top, which opens the train's settings:
+  - the volume, with − and + buttons in 5 % steps, and TRY, which sounds the horn so you can hear it
+  - **Purple tile**: what the star tile plays, as in the LEGO app
+  - **My sound**: the sound library. ▶ plays a sound in the browser as the train will play it. **Record** records up to 5 s from the microphone (it needs the HTTPS address and microphone access), and **File** takes any audio file the browser can read; both are trimmed, made as loud as they go and converted to the train's format, then you listen, name and save them. 🗑 deletes your own sounds. **Send to train** puts the chosen sound on the train and sets the purple tile to My sound. It takes about 20 seconds with a progress bar; keep the train awake and close to a proxy
 - the last five tiles: the latest on the right, larger, with its name and how long ago it was read underneath, and the four before it to its left, on phones too. Earlier tiles come from the tile event's history (the last 7 days)
 - the battery. The bar and the Battery light at the top are green above 40 %, orange to 21 %, and red at 20 % or a low-voltage alert, when the light blinks
 
 The controls are greyed out while the train is asleep; the **Home Assistant control** switch always works.
 
-![Driving](docs/previews/cab-driving-560.png) ![Asleep](docs/previews/cab-asleep-420.png) ![Settings](docs/previews/cab-settings-420.png)
+![Driving](docs/previews/cab-driving-560.png) ![Asleep](docs/previews/cab-asleep-420.png) ![Settings](docs/previews/cab-settings-420.png) ![Sending a sound](docs/previews/cab-sounds-sending-360.png) ![New sound](docs/previews/cab-sounds-new-360.png)
 
 ## Recorded sounds
 
-The star tile plays whatever was chosen for it in the LEGO app, including a recording of your voice. Home Assistant can't record or upload sounds yet: the upload isn't documented and hasn't been captured. The other tiles' routines are in the train's firmware and can't be changed.
+The train keeps one custom sound and plays it on the purple tile when that's set to My sound. Sending a new one replaces it, whether from Home Assistant or the LEGO app; the LEGO app's own recordings aren't visible to Home Assistant. The other tiles' routines are in the train's firmware and can't be changed.
+
+The library starts with built-in train sounds: steam whistles, chugging steam engines, an "All aboard!" departure, diesel and air horns, a guard's whistle and clickety-clack. They're cut from freely licensed recordings on Wikimedia Commons; [sounds/CREDITS.md](custom_components/duplo_train/sounds/CREDITS.md) lists each recording, its author and licence. `tools/make_sounds.py` rebuilds them from the downloaded recordings (`tools/fetch_commons.py`). Your own recordings are kept under `<config>/.storage/duplo_train/sounds`.
 
 ## Diagnostics
 
@@ -112,7 +128,7 @@ Copy `custom_components/duplo_train` to `<config>/custom_components/`, restart H
 ```bash
 py -3.13 -m unittest discover -s tests
 MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD:/repo" -w /tmp --entrypoint python \
-  ghcr.io/home-assistant/home-assistant:2026.11.0 /repo/tests/ha/sim_train.py
+  ghcr.io/home-assistant/home-assistant:2026.12.2 /repo/tests/ha/sim_train.py
 ```
 
-The first runs the frame and parser tests. The second drives the connection logic with frames captured from a real train, inside the Home Assistant image. `tests/ha/sim_flow.py`, run the same way, checks that discovery follows a train to its new address.
+The first runs the frame and parser tests. The second drives the connection logic with frames captured from a real train, inside the Home Assistant image. `tests/ha/sim_flow.py`, run the same way, checks that discovery follows a train to its new address, and `tests/ha/sim_sounds.py` checks the sound library and its websocket commands. `sim_train.py` also sends a sound to a simulated hub that answers like the real one, loses a block, and checks the image it receives.
