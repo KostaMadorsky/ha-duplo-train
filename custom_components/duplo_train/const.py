@@ -16,6 +16,8 @@ RECONNECT_INTERVAL = 10.0
 # Pause after subscribing before the first write; the hub drops commands sent
 # immediately after bonding.
 SETTLE_DELAY = 0.5
+# Gap between the requests sent right after connecting.
+SETUP_WRITE_GAP = 0.05
 # Wait for the hub to confirm the sensor subscriptions, and how many times to send
 # unconfirmed ones again.
 SUBSCRIBE_CONFIRM_TIMEOUT = 1.5

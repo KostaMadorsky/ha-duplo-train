@@ -242,6 +242,7 @@ async def main() -> None:
     sub_client.write_gatt_char = acking_write
     train._client = sub_client
     train.subscribed.clear()
+    train._volume_read = True
     for port, mode, delta in p.SUBSCRIPTIONS:
         await acking_write(p.CHARACTERISTIC_UUID, p.input_format_setup(port, mode, delta))
     with patch("custom_components.duplo_train.train.SUBSCRIBE_CONFIRM_TIMEOUT", 0.02):
@@ -249,6 +250,22 @@ async def main() -> None:
     assert train.subscribed == {s[:2] for s in p.SUBSCRIPTIONS}, train.subscribed
     assert sub_client.writes.count(p.input_format_setup(0x36, 0, 1)) == 2, sub_client.writes
     assert len(sub_client.writes) == len(p.SUBSCRIPTIONS) + 1, sub_client.writes
+
+    # The volume request was lost too: it's asked again until the hub answers.
+    sub_client.writes.clear()
+    train._volume_read = False
+    volume_request = p.hub_property_request(p.PROPERTY_SPEAKER_VOLUME)
+    real_ack = sub_client.write_gatt_char
+
+    async def volume_write(uuid, data, response=False):
+        await real_ack(uuid, data, response)
+        if bytes(data) == volume_request:
+            asyncio.get_running_loop().call_soon(train._on_notification, None, h("06 00 01 12 06 28"))
+    sub_client.write_gatt_char = volume_write
+    with patch("custom_components.duplo_train.train.SUBSCRIBE_CONFIRM_TIMEOUT", 0.02):
+        await train._confirm_subscriptions(sub_client)
+    assert sub_client.writes == [volume_request], sub_client.writes
+    assert train.volume == 40 and train._volume_read
     train._client = None
 
     await hass.async_stop(force=True)

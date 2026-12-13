@@ -34,6 +34,7 @@ from .const import (
     LOW_BATTERY_PERCENT,
     RECONNECT_INTERVAL,
     SETTLE_DELAY,
+    SETUP_WRITE_GAP,
     SUBSCRIBE_CONFIRM_TIMEOUT,
     SUBSCRIBE_RETRIES,
     UPLOAD_BLOCK_TIMEOUT,
@@ -110,6 +111,7 @@ class DuploTrain:
         self._tiles = p.TileTracker()
         # (port, mode) pairs the hub has confirmed subscriptions for, this connection.
         self.subscribed: set[tuple[int, int]] = set()
+        self._volume_read = False  # the hub has told us its volume this connection
         self._frames: deque[tuple[datetime, str, str]] = deque(maxlen=FRAME_HISTORY)
         self._shutdown = False
         self._boot_mode: asyncio.Event | None = None
@@ -241,56 +243,70 @@ class DuploTrain:
         self.connected = True
         self.ports.clear()
         self.subscribed.clear()
+        self._volume_read = False
         self._tiles = p.TileTracker()
         _LOGGER.info("%s: connected", self.name)
         self._notify()
 
         await asyncio.sleep(SETTLE_DELAY)
-        await self._write(p.battery_enable_updates())
-        await self._write(p.battery_request())
-        await self._write(p.low_voltage_alert_enable())
-        await self._write(p.low_voltage_alert_request())
         # Fixed subscriptions: the tile reader reports itself as output-only, so
         # port discovery would never subscribe to it.
-        for port, mode, delta in p.SUBSCRIPTIONS:
-            await self._write(p.input_format_setup(port, mode, delta))
-        await self._write(p.hub_property_request(p.PROPERTY_PRIMARY_MAC))
-        await self._write(p.hub_property_request(p.PROPERTY_SPEAKER_VOLUME))
+        setup = [
+            p.battery_enable_updates(),
+            p.battery_request(),
+            p.low_voltage_alert_enable(),
+            p.low_voltage_alert_request(),
+            *(p.input_format_setup(port, mode, delta) for port, mode, delta in p.SUBSCRIPTIONS),
+            p.hub_property_request(p.PROPERTY_PRIMARY_MAC),
+            p.hub_property_request(p.PROPERTY_SPEAKER_VOLUME),
+        ]
+        for frame in setup:
+            # Spaced out: a Bluetooth proxy dropped the end of the burst sent all at
+            # once (the yellow train, 2026-12-13: no speedometer, voltage or volume).
+            await self._write(frame)
+            await asyncio.sleep(SETUP_WRITE_GAP)
         self.hass.async_create_background_task(
             self._confirm_subscriptions(client), f"{DOMAIN} {self.name} subscriptions"
         )
 
     async def _confirm_subscriptions(self, client: BleakClient) -> None:
-        """Send again any subscription the hub hasn't confirmed.
+        """Send again any subscription, or the volume request, the hub hasn't answered.
 
-        The hub confirms each one with a port input format message. Through a
-        Bluetooth proxy a write sometimes gets lost: on 2026-12-13 the yellow train
-        drove for minutes without a speedometer or voltage reading because those
-        two subscriptions never took effect.
+        The hub confirms each subscription with a port input format message. Through
+        a Bluetooth proxy writes sometimes get lost: on 2026-12-13 the yellow train
+        drove for minutes without a speedometer or voltage reading, and never
+        reported its volume, because the end of the requests sent at connect
+        never arrived.
         """
+        def unconfirmed() -> list[bytes]:
+            frames = [
+                p.input_format_setup(port, mode, delta)
+                for port, mode, delta in p.SUBSCRIPTIONS
+                if (port, mode) not in self.subscribed
+            ]
+            if not self._volume_read:
+                frames.append(p.hub_property_request(p.PROPERTY_SPEAKER_VOLUME))
+            return frames
+
         for _ in range(SUBSCRIBE_RETRIES):
             await asyncio.sleep(SUBSCRIBE_CONFIRM_TIMEOUT)
-            if self._client is not client:
-                return
-            missing = [s for s in p.SUBSCRIPTIONS if s[:2] not in self.subscribed]
-            if not missing:
+            if self._client is not client or not (frames := unconfirmed()):
                 return
             _LOGGER.debug(
-                "%s: resending unconfirmed subscriptions to ports %s",
-                self.name, ", ".join(f"0x{port:02x}" for port, _, _ in missing),
+                "%s: sending again what the train didn't answer: %s",
+                self.name, ", ".join(frame.hex(" ") for frame in frames),
             )
             try:
-                for port, mode, delta in missing:
-                    await self._write(p.input_format_setup(port, mode, delta))
+                for frame in frames:
+                    await self._write(frame)
+                    await asyncio.sleep(SETUP_WRITE_GAP)
             except HomeAssistantError:
                 return
         await asyncio.sleep(SUBSCRIBE_CONFIRM_TIMEOUT)
-        if self._client is client and (
-            missing := [s for s in p.SUBSCRIPTIONS if s[:2] not in self.subscribed]
-        ):
+        if self._client is client and (frames := unconfirmed()):
             _LOGGER.warning(
-                "%s: the train didn't confirm readings from ports %s; reconnect it to try again",
-                self.name, ", ".join(f"0x{port:02x}" for port, _, _ in missing),
+                "%s: the train didn't answer %s; press Reconnect to try again",
+                self.name, ", ".join(frame.hex(" ") for frame in frames),
             )
 
     @callback
@@ -562,6 +578,7 @@ class DuploTrain:
                     self._on_hub_mac(mac)
             elif msg.prop == p.PROPERTY_SPEAKER_VOLUME and msg.value:
                 self.volume = msg.value[0]
+                self._volume_read = True
                 self._notify()
         elif isinstance(msg, p.HubAlert):
             if msg.alert == p.ALERT_LOW_VOLTAGE:
