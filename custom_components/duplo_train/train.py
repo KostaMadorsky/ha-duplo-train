@@ -426,10 +426,13 @@ class DuploTrain:
         block_size = int.from_bytes(size_reply[1:3], "little")
         mtu = getattr(client, "mtu_size", None)
         _LOGGER.debug("%s: OAD block size %s, MTU %s", self.name, block_size, mtu)
-        if block_size <= 4 or (mtu and block_size > mtu - 3):
-            raise HomeAssistantError(
-                f"The Bluetooth link is too small for the sound (block {block_size}, MTU {mtu})"
-            )
+        if block_size <= 4:
+            raise HomeAssistantError(f"The train asked for {block_size}-byte blocks")
+        if mtu and block_size > mtu - 3:
+            # Some backends report the default MTU of 23 although the link is
+            # larger (Windows did, and the train took 244-byte blocks), so
+            # leave it to the train.
+            _LOGGER.debug("%s: MTU %s reported smaller than the block size", self.name, mtu)
 
         await write(sound.OAD_IDENTIFY_UUID, sound.image_identify(image))
         accepted = await reply(identify)
