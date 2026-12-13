@@ -937,7 +937,7 @@
       el.asleep.hidden = connected && !this._reconnectError;
       el.asleepText.textContent = this._reconnecting ? 'Connecting to the train…'
         : this._reconnectError ? `Couldn't reconnect: ${this._reconnectError}`
-        : 'Asleep or out of range. Press the button on top of the train to wake it.';
+        : 'Asleep or out of range. Press the green button underneath the train, between the wheels, to wake it.';
       if (connected && !this._reconnecting) this._reconnectError = null;
 
       const motor = num(hass, ents.motor);

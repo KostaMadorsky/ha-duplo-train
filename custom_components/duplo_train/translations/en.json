@@ -3,7 +3,7 @@
     "flow_title": "{name}",
     "step": {
       "user": {
-        "description": "Choose the train. Press the button on top of it first so it's awake and advertising.",
+        "description": "Choose the train. First press the green button underneath it, between the wheels, so it's awake and advertising.",
         "data": {
           "address": "Train"
         }
@@ -26,7 +26,7 @@
     },
     "abort": {
       "already_configured": "This train is already set up. Home Assistant now follows it at its new Bluetooth address.",
-      "no_devices_found": "No awake DUPLO train is in range of a Bluetooth adapter or proxy. Press the button on top of the train and try again.",
+      "no_devices_found": "No awake DUPLO train is in range of a Bluetooth adapter or proxy. Press the green button underneath the train, between the wheels, and try again.",
       "not_supported": "This LEGO hub isn't a DUPLO train.",
       "cannot_connect": "Couldn't connect to the train to identify it. Make sure it's awake, in range of a Bluetooth proxy and not connected to the LEGO app, then try again.",
       "linked": "The train is linked to your existing one, which now follows it when its Bluetooth address changes."
