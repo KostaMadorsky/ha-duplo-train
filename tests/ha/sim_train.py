@@ -225,6 +225,32 @@ async def main() -> None:
     else:
         raise AssertionError("expected an error")
 
+    # Subscriptions the hub doesn't confirm are sent again: the speedometer's
+    # first one is lost, as happened through a Bluetooth proxy.
+    sub_client = FakeClient()
+    sub_client.train = train
+    lost = {p.input_format_setup(0x36, 0, 1)}
+
+    async def acking_write(uuid, data, response=False):
+        data = bytes(data)
+        sub_client.writes.append(data)
+        if data in lost:
+            lost.discard(data)
+        elif data[2] == 0x41:
+            reply = bytes([10, 0, 0x47]) + data[3:10]
+            asyncio.get_running_loop().call_soon(train._on_notification, None, bytearray(reply))
+    sub_client.write_gatt_char = acking_write
+    train._client = sub_client
+    train.subscribed.clear()
+    for port, mode, delta in p.SUBSCRIPTIONS:
+        await acking_write(p.CHARACTERISTIC_UUID, p.input_format_setup(port, mode, delta))
+    with patch("custom_components.duplo_train.train.SUBSCRIBE_CONFIRM_TIMEOUT", 0.02):
+        await train._confirm_subscriptions(sub_client)
+    assert train.subscribed == {s[:2] for s in p.SUBSCRIPTIONS}, train.subscribed
+    assert sub_client.writes.count(p.input_format_setup(0x36, 0, 1)) == 2, sub_client.writes
+    assert len(sub_client.writes) == len(p.SUBSCRIPTIONS) + 1, sub_client.writes
+    train._client = None
+
     await hass.async_stop(force=True)
     print("sim ok")
 

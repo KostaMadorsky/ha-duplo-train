@@ -34,6 +34,8 @@ from .const import (
     LOW_BATTERY_PERCENT,
     RECONNECT_INTERVAL,
     SETTLE_DELAY,
+    SUBSCRIBE_CONFIRM_TIMEOUT,
+    SUBSCRIBE_RETRIES,
     UPLOAD_BLOCK_TIMEOUT,
     UPLOAD_REPLY_TIMEOUT,
     UPLOAD_TIMEOUT,
@@ -106,6 +108,8 @@ class DuploTrain:
         self._listeners: list[Callable[[], None]] = []
         self._tile_listeners: list[Callable[[str, int | None], None]] = []
         self._tiles = p.TileTracker()
+        # (port, mode) pairs the hub has confirmed subscriptions for, this connection.
+        self.subscribed: set[tuple[int, int]] = set()
         self._frames: deque[tuple[datetime, str, str]] = deque(maxlen=FRAME_HISTORY)
         self._shutdown = False
         self._boot_mode: asyncio.Event | None = None
@@ -236,6 +240,7 @@ class DuploTrain:
         self._client = client
         self.connected = True
         self.ports.clear()
+        self.subscribed.clear()
         self._tiles = p.TileTracker()
         _LOGGER.info("%s: connected", self.name)
         self._notify()
@@ -251,6 +256,42 @@ class DuploTrain:
             await self._write(p.input_format_setup(port, mode, delta))
         await self._write(p.hub_property_request(p.PROPERTY_PRIMARY_MAC))
         await self._write(p.hub_property_request(p.PROPERTY_SPEAKER_VOLUME))
+        self.hass.async_create_background_task(
+            self._confirm_subscriptions(client), f"{DOMAIN} {self.name} subscriptions"
+        )
+
+    async def _confirm_subscriptions(self, client: BleakClient) -> None:
+        """Send again any subscription the hub hasn't confirmed.
+
+        The hub confirms each one with a port input format message. Through a
+        Bluetooth proxy a write sometimes gets lost: on 2026-12-13 the yellow train
+        drove for minutes without a speedometer or voltage reading because those
+        two subscriptions never took effect.
+        """
+        for _ in range(SUBSCRIBE_RETRIES):
+            await asyncio.sleep(SUBSCRIBE_CONFIRM_TIMEOUT)
+            if self._client is not client:
+                return
+            missing = [s for s in p.SUBSCRIPTIONS if s[:2] not in self.subscribed]
+            if not missing:
+                return
+            _LOGGER.debug(
+                "%s: resending unconfirmed subscriptions to ports %s",
+                self.name, ", ".join(f"0x{port:02x}" for port, _, _ in missing),
+            )
+            try:
+                for port, mode, delta in missing:
+                    await self._write(p.input_format_setup(port, mode, delta))
+            except HomeAssistantError:
+                return
+        await asyncio.sleep(SUBSCRIBE_CONFIRM_TIMEOUT)
+        if self._client is client and (
+            missing := [s for s in p.SUBSCRIPTIONS if s[:2] not in self.subscribed]
+        ):
+            _LOGGER.warning(
+                "%s: the train didn't confirm readings from ports %s; reconnect it to try again",
+                self.name, ", ".join(f"0x{port:02x}" for port, _, _ in missing),
+            )
 
     @callback
     def _on_disconnect(self, client: BleakClient) -> None:
@@ -531,6 +572,8 @@ class DuploTrain:
                 self.ports.pop(msg.port, None)
             else:
                 self.ports[msg.port] = PortState(device_type=msg.device_type)
+        elif isinstance(msg, p.PortInputFormat):
+            self.subscribed.add((msg.port, msg.mode))
         elif isinstance(msg, p.PortValue):
             self._on_port_value(msg)
         elif isinstance(msg, p.HubAction):
@@ -602,6 +645,7 @@ class DuploTrain:
                 }
                 for port_id, s in sorted(self.ports.items())
             },
+            "subscriptions_confirmed": [f"0x{port:02x} mode {mode}" for port, mode in sorted(self.subscribed)],
             "frames": [
                 f"{when.isoformat()} {direction} {hexdata}"
                 for when, direction, hexdata in self._frames

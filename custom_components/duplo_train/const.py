@@ -16,6 +16,10 @@ RECONNECT_INTERVAL = 10.0
 # Pause after subscribing before the first write; the hub drops commands sent
 # immediately after bonding.
 SETTLE_DELAY = 0.5
+# Wait for the hub to confirm the sensor subscriptions, and how many times to send
+# unconfirmed ones again.
+SUBSCRIBE_CONFIRM_TIMEOUT = 1.5
+SUBSCRIBE_RETRIES = 3
 # Frames kept for diagnostics.
 FRAME_HISTORY = 200
 # Battery percentage at or below which "Battery low" turns on, unless the hub's
