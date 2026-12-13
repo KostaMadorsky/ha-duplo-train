@@ -142,7 +142,7 @@ async def ws_send(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     if not train.connected:
         connection.send_error(
             msg["id"], websocket_api.ERR_HOME_ASSISTANT_ERROR,
-            f"{train.name} is asleep. Press the button on top of the train to wake it.",
+            f"{train.name} is asleep. Press the green button underneath the train, between the wheels, to wake it.",
         )
         return
     audio = await library.async_audio(msg["sound_id"])

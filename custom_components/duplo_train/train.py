@@ -200,7 +200,7 @@ class DuploTrain:
         if ble_device is None:
             raise HomeAssistantError(
                 f"{self.name} isn't in range of a Bluetooth proxy or is asleep. "
-                "Press the button on top of the train to wake it."
+                "Press the green button underneath the train, between the wheels, to wake it."
             )
         _LOGGER.debug("%s: connecting via %s", self.name, ble_device.details)
         try:

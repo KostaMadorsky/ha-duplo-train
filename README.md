@@ -8,7 +8,7 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 
 - **Discovery.** Home Assistant discovers a train when it's awake and advertising.
 - **Changing addresses.** A train advertises a new random Bluetooth address every time it's switched on. Discovery connects briefly and reads the train's permanent address (hub property `0x0D`). A train that's already set up then moves to its new address on its own, keeping its entities, instead of being offered again. Its device keeps only the current address, so the device page doesn't collect old ones. A train added before v0.4.0 is offered once more after its next power-on: choose its existing name to link it.
-- **Connection.** While its **Home Assistant control** switch is on, the integration connects whenever the train advertises: after it's switched on or woken with the button on top. It stays connected until the train goes to sleep, then reconnects the next time it wakes.
+- **Connection.** While its **Home Assistant control** switch is on, the integration connects whenever the train advertises: after it's switched on or woken with the green button underneath it, between the wheels. It stays connected until the train goes to sleep, then reconnects the next time it wakes.
 - **Bonding.** The hub ignores every command until the Bluetooth link is bonded. The integration calls `pair()` after each connection. ESPHome proxies support this when `bluetooth_proxy: active: true` is set. The bond is stored on the proxy, so the first connection through each proxy takes a few seconds longer.
 - **The LEGO app.** The train accepts one connection at a time. To use the app, turn **Home Assistant control** off first.
 
@@ -137,7 +137,7 @@ Needs Home Assistant 2026.11 or later, and a Bluetooth adapter or an ESPHome Blu
 
 1. In HACS, open the ⋮ menu → **Custom repositories**, add `https://github.com/KostaMadorsky/ha-duplo-train` with type **Integration**.
 2. Find **LEGO DUPLO Train** in HACS, download it, and restart Home Assistant.
-3. Wake the train with the button on top, then accept the discovered **LEGO DUPLO Train** under Settings → Devices & services, or add it there yourself.
+3. Wake the train with the green button underneath the train, between the wheels, then accept the discovered **LEGO DUPLO Train** under Settings → Devices & services, or add it there yourself.
 
 HACS offers each new release as an update.
 
