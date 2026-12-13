@@ -70,10 +70,15 @@
   // sounds are uploaded with the LEGO DUPLO app, and the sound library is hidden.
   const SOUND_UPLOAD = false;
   const STEP = 5;          // throttle and step-button increment, %
-  // The lever's dead zone: between -DEAD_ZONE and +DEAD_ZONE (exclusive) it means stop, and
-  // the lever springs back to the centre when let go there. A brush of the lever near
-  // the centre then doesn't jerk the train backwards or forwards.
-  const DEAD_ZONE = 15;
+  // The lever's dead zone: the first DEAD_ZONE % of its travel either side of the centre
+  // means stop, so a brush of the lever doesn't jerk a stopped train. Beyond it the rest of
+  // the travel covers the speeds from 5 % up, and the lever springs back to the centre when
+  // let go inside the zone.
+  const DEAD_ZONE = 10;
+  const toSpeed = (pos) => Math.abs(pos) <= DEAD_ZONE ? 0
+    : Math.sign(pos) * Math.max(STEP, Math.round((Math.abs(pos) - DEAD_ZONE) * 100 / (100 - DEAD_ZONE) / STEP) * STEP);
+  const toLever = (speed) => speed === 0 ? 0
+    : Math.sign(speed) * Math.round(Math.abs(speed) * (100 - DEAD_ZONE) / 100 + DEAD_ZONE);
   const SEND_MS = 200;     // at most one speed command per this while dragging
   const HOLD_MS = 1500;    // ignore the train's reports this long after a local change
   const HISTORY_DAYS = 7;  // how far back to look for earlier tiles
@@ -438,7 +443,7 @@
             </div>
             <div class="throttle">
               <button class="step up" aria-label="Faster forward">▲<small>+5</small></button>
-              <div class="slot"><input class="lever" type="range" min="-100" max="100" step="5" value="0"
+              <div class="slot"><input class="lever" type="range" min="-100" max="100" step="1" value="0"
                 aria-label="Throttle"></div>
               <button class="step down" aria-label="Slower or reverse">▼<small>−5</small></button>
             </div>
@@ -508,25 +513,25 @@
       };
       // The speed the train was last given, or reported when the lever isn't in use.
       this._sent = null;
-      const setLever = (v, { released = false, from = null } = {}) => {
-        v = Math.max(-100, Math.min(100, Math.round(v / STEP) * STEP));
-        let speed = Math.abs(v) < DEAD_ZONE ? 0 : v;
-        // The step buttons cross the dead zone in one press: ▲ from stop is the
-        // slowest forward speed, ▼ from it the slowest reverse, and back again.
-        if (from !== null && speed === 0 && v !== 0 && from === 0) speed = Math.sign(v) * DEAD_ZONE;
-        if (released || from !== null || speed !== 0) v = speed;
-        lever.value = String(v);
+      const setSpeed = (speed) => {
+        speed = Math.max(-100, Math.min(100, Math.round(speed / STEP) * STEP));
         this._showSpeed(speed);
         if (speed !== this._sent) { this._sent = speed; send(speed); }
         else this._holdUntil = Date.now() + HOLD_MS;
+        return speed;
       };
+      // While dragging the lever stays under the finger; let go, it sits on the speed it set.
       lever.addEventListener('pointerdown', () => { this._dragging = true; });
       for (const end of ['pointerup', 'pointercancel']) lever.addEventListener(end, () => { this._dragging = false; });
-      lever.addEventListener('input', () => setLever(Number(lever.value)));
-      lever.addEventListener('change', () => { this._dragging = false; setLever(Number(lever.value), { released: true }); });
-      const current = () => { const v = Number(lever.value); return Math.abs(v) < DEAD_ZONE ? 0 : v; };
-      this._el.up.addEventListener('click', () => setLever(current() + STEP, { from: current() }));
-      this._el.down.addEventListener('click', () => setLever(current() - STEP, { from: current() }));
+      lever.addEventListener('input', () => setSpeed(toSpeed(Number(lever.value))));
+      lever.addEventListener('change', () => {
+        this._dragging = false;
+        lever.value = String(toLever(setSpeed(toSpeed(Number(lever.value)))));
+      });
+      const current = () => this._sent ?? toSpeed(Number(lever.value));
+      const step = (delta) => { lever.value = String(toLever(setSpeed(current() + delta))); };
+      this._el.up.addEventListener('click', () => step(STEP));
+      this._el.down.addEventListener('click', () => step(-STEP));
       this._el.stop.addEventListener('click', () => {
         this._pending = null;
         this._holdUntil = Date.now() + HOLD_MS;
@@ -939,7 +944,7 @@
       const speed = motor ?? num(hass, ents.speed) ?? 0;
       const measured = num(hass, ents.measured);
       if (!this._dragging && !(Date.now() < (this._holdUntil || 0))) {
-        el.lever.value = String(Math.round(speed / STEP) * STEP);
+        el.lever.value = String(toLever(Math.round(speed / STEP) * STEP));
         this._sent = speed;
         this._showSpeed(speed);
       }
