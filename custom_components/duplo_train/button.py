@@ -1,4 +1,4 @@
-"""Stop and horn buttons for the DUPLO train.
+"""Stop, horn and reconnect buttons for the DUPLO train.
 
 The hub has no speaker port, so its other sounds can't be played directly; it
 plays them itself for each action tile.
@@ -27,6 +27,9 @@ BUTTONS = [
     DuploButtonDescription(key="stop", translation_key="stop", press=lambda t: t.async_stop()),
     DuploButtonDescription(key="horn", translation_key="horn", press=lambda t: t.async_horn()),
 ]
+RECONNECT = DuploButtonDescription(
+    key="reconnect", translation_key="reconnect", press=lambda t: t.async_reconnect()
+)
 
 
 async def async_setup_entry(
@@ -34,7 +37,9 @@ async def async_setup_entry(
     entry: DuploConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities(DuploButton(entry.runtime_data, d) for d in BUTTONS)
+    async_add_entities(
+        [*(DuploButton(entry.runtime_data, d) for d in BUTTONS), DuploReconnect(entry.runtime_data, RECONNECT)]
+    )
 
 
 class DuploButton(DuploTrainEntity, ButtonEntity):
@@ -42,3 +47,9 @@ class DuploButton(DuploTrainEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self.entity_description.press(self.train)
+
+
+class DuploReconnect(DuploButton):
+    """Drops the connection and connects again. Usable while disconnected."""
+
+    _always_available = True

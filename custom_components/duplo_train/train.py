@@ -274,6 +274,20 @@ class DuploTrain:
                 _LOGGER.debug("%s: disconnect failed: %s", self.name, err)
         self._notify()
 
+    async def async_reconnect(self) -> None:
+        """Drop the connection, if any, and connect again now."""
+        if not self.enabled:
+            raise HomeAssistantError(
+                f"Turn on Home Assistant control for {self.name} first"
+            )
+        if self.upload_state == UPLOAD_SENDING:
+            raise HomeAssistantError(f"{self.name} is receiving a sound; wait for it to finish")
+        if self._connect_task and not self._connect_task.done():
+            self._connect_task.cancel()
+        await self.async_disconnect()
+        self._last_attempt = 0.0
+        await self.async_ensure_connected()
+
     async def async_set_enabled(self, enabled: bool) -> None:
         self.enabled = enabled
         if not enabled:

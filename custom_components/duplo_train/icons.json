@@ -23,6 +23,11 @@
           "weather_change": "mdi:weather-partly-rainy"
         }
       }
+    },
+    "button": {
+      "reconnect": {
+        "default": "mdi:bluetooth-connect"
+      }
     }
   }
 }

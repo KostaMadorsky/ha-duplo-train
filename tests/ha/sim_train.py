@@ -203,6 +203,28 @@ async def main() -> None:
     else:
         raise AssertionError("expected an error")
 
+    # Reconnect: drops the link and tries again; refuses while control is off.
+    train._client = client
+    train.connected = True
+    with patch(
+        "custom_components.duplo_train.train.bluetooth.async_ble_device_from_address",
+        return_value=None,
+    ):
+        try:
+            await train.async_reconnect()
+        except Exception as err:  # HomeAssistantError
+            assert "asleep" in str(err), err
+        else:
+            raise AssertionError("expected an error")
+    assert not train.connected and train._client is None
+    train.enabled = False
+    try:
+        await train.async_reconnect()
+    except Exception as err:
+        assert "control" in str(err), err
+    else:
+        raise AssertionError("expected an error")
+
     await hass.async_stop(force=True)
     print("sim ok")
 

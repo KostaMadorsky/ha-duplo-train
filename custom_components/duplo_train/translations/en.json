@@ -38,6 +38,9 @@
       },
       "horn": {
         "name": "Horn"
+      },
+      "reconnect": {
+        "name": "Reconnect"
       }
     },
     "event": {

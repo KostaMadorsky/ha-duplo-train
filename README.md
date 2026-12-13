@@ -19,6 +19,7 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 | `number.<train>_speed` | -100 to 100 %. Negative drives backwards. Shows the motor power the hub reports, so it follows a push by hand (the hub then runs at 69 %) and the tile routines; before the first report it shows the last speed set. |
 | `button.<train>_stop` | Speed 0. |
 | `button.<train>_horn` | Horn. |
+| `button.<train>_reconnect` | Drops the connection and connects again straight away. Works while disconnected; needs Home Assistant control on. |
 | `number.<train>_volume` | Speaker volume for the horn and the tiles' sounds, 0 to 100 % in 5 % steps (configuration). It's a setting of the train itself, read when Home Assistant connects; trains come set to 50 %. |
 | `select.<train>_light` | Front light colour, or off. Shows the last colour set. |
 | `select.<train>_purple_tile` | What the purple (star) tile plays: Default, Beach, Café, Lullaby, Birthday, Weather change or My sound (configuration). The train reports it whenever it changes. Its attributes say which custom sound is on the train (`custom_sound`, as last sent from Home Assistant) and how sending one is going (`upload`: idle, sending, done or failed; `upload_progress`; `upload_error`). |
@@ -101,7 +102,7 @@ One card controls one train; add a card per train. It shows:
 - the last five tiles: the latest on the right, larger, with its name and how long ago it was read underneath, and the four before it to its left, on phones too. Earlier tiles come from the tile event's history (the last 7 days)
 - the battery. The bar and the Battery light at the top are green above 40 %, orange to 21 %, and red at 20 % or a low-voltage alert, when the light blinks
 
-The controls are greyed out while the train is asleep; the **Home Assistant control** switch always works.
+The controls are greyed out while the train is asleep; the **Home Assistant control** switch always works, and **Reconnect** next to it (an icon on narrow cards) drops the connection and connects again, the same as turning the switch off and on.
 
 ![Driving](docs/previews/cab-driving-560.png) ![Asleep](docs/previews/cab-asleep-420.png) ![Settings](docs/previews/cab-settings-420.png) ![Sending a sound](docs/previews/cab-sounds-sending-360.png) ![New sound](docs/previews/cab-sounds-new-360.png)
 

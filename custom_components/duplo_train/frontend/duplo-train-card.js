@@ -179,6 +179,19 @@
     .tile-when { display: inline; margin: 0; }
     .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px;
       padding: 10px 18px 16px; border-top: 1px solid #2b313a; font-size: 13px; color: #c9ced6; }
+    .foot-wrap { container-type: inline-size; border-top: 1px solid #2b313a; }
+    .foot-wrap .foot { border-top: 0; }
+    .foot-label { min-width: 0; }
+    .foot-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+    .reconnect { width: 132px; height: 36px; border-radius: 18px; padding: 0 10px; background: #2b313a; color: #e9e6df;
+      font-weight: 800; font-size: 12px; letter-spacing: .5px; display: flex; align-items: center; justify-content: center;
+      gap: 6px; white-space: nowrap; box-shadow: 0 2px 0 #0b0d10; }
+    .reconnect[hidden] { display: none; }
+    .reconnect svg { width: 18px; height: 18px; flex: none; }
+    .reconnect.busy svg { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .reconnect:active:not(:disabled) { transform: translateY(1px); }
+    @container (max-width: 400px) { .reconnect { width: 36px; padding: 0; } .reconnect span { display: none; } }
     .switch { width: 64px; height: 36px; border-radius: 18px; background: #3a3f47; position: relative; flex: none; }
     .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; border-radius: 50%;
       background: #d9dde3; transition: left .15s; }
@@ -270,6 +283,7 @@
   const ICON_TRASH = svg('M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z');
   const ICON_CLOSE = svg('M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z');
   const ICON_SEND = svg('M2 21l21-9L2 3v7l15 2-15 2z');
+  const ICON_RECONNECT = svg('M12 4V1L8 5l4 4V6a6 6 0 0 1 5.7 7.9l1.5 1.5A8 8 0 0 0 12 4zm0 14a6 6 0 0 1-5.7-7.9L4.8 8.6A8 8 0 0 0 12 20v3l4-4-4-4z');
   const ICON_STOP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5h8l3 3v8l-3 3H8l-3-3V8z"/></svg>';
 
   function dial() {
@@ -419,8 +433,11 @@
               <div class="sub volts"></div>
             </div>
           </div>
-          <div class="foot"><span>Home Assistant control</span>
-            <button class="switch" role="switch" aria-label="Home Assistant control"></button></div>
+          <div class="foot-wrap"><div class="foot"><span class="foot-label">Home Assistant control</span>
+            <div class="foot-actions">
+              <button class="reconnect" aria-label="Reconnect to the train" title="Drop the connection and connect again">${ICON_RECONNECT}<span>RECONNECT</span></button>
+              <button class="switch" role="switch" aria-label="Home Assistant control"></button>
+            </div></div></div>
         </ha-card>`;
       const $ = (s) => this.shadowRoot.querySelector(s);
       this._el = {
@@ -429,7 +446,7 @@
         stop: $('.stop'), horn: $('.horn'), colours: [...this.shadowRoot.querySelectorAll('.colour')],
         charge: $('.charge'), pct: $('.pct'), volts: $('.volts'), pill: $('.pill.latest'),
         history: [...this.shadowRoot.querySelectorAll('.history .pill')], up: $('.step.up'), down: $('.step.down'),
-        tileName: $('.tile-name'), tileWhen: $('.tile-when'), sw: $('.switch'),
+        tileName: $('.tile-name'), tileWhen: $('.tile-when'), sw: $('.switch'), reconnect: $('.reconnect'),
         gear: $('.gear'), settings: $('.settings'), volume: $('.volume'), volValue: $('.vol-value'),
         volDown: $('.vol-down'), volUp: $('.vol-up'), tryHorn: $('.try'), note: $('.settings-note'),
         soundSettings: $('.sound-settings'), chips: [...this.shadowRoot.querySelectorAll('.chip')],
@@ -482,6 +499,20 @@
         b.addEventListener('click', () => call('select', 'select_option', { entity_id: e().light, option: b.dataset.colour }));
       }
       this._el.sw.addEventListener('click', () => call('switch', 'toggle', { entity_id: e().control }));
+      // Reconnect: the label stays; the icon spins until the train answers or the attempt fails.
+      this._el.reconnect.addEventListener('click', async () => {
+        if (this._reconnecting) return;
+        this._reconnecting = true;
+        this._reconnectError = null;
+        this._update(e());
+        try {
+          await call('button', 'press', { entity_id: e().reconnect });
+        } catch (err) {
+          this._reconnectError = err?.message || String(err);
+        }
+        this._reconnecting = false;
+        this._update(e());
+      });
       this._el.gear.addEventListener('click', () => {
         const open = this._el.settings.hidden;
         this._el.settings.hidden = !open;
@@ -857,7 +888,11 @@
       const battColour = low || (level !== null && level <= 20) ? 'on red blink'
         : level !== null && level <= 40 ? 'on amber' : level !== null || connected ? 'on green' : '';
       el.batt.className = `led batt ${battColour}`;
-      el.asleep.hidden = connected;
+      el.asleep.hidden = connected && !this._reconnectError;
+      el.asleep.textContent = this._reconnecting ? 'Connecting to the train…'
+        : this._reconnectError ? `Couldn't reconnect: ${this._reconnectError}`
+        : 'Asleep or out of range. Press the button on top of the train to wake it.';
+      if (connected && !this._reconnecting) this._reconnectError = null;
 
       const motor = num(hass, ents.motor);
       const speed = motor ?? num(hass, ents.speed) ?? 0;
@@ -877,6 +912,9 @@
       const light = hass.states[ents.light]?.state;
       for (const b of el.colours) b.classList.toggle('selected', b.dataset.colour === light);
       el.sw.classList.toggle('on', enabled);
+      el.reconnect.hidden = !ents.reconnect;
+      el.reconnect.disabled = !enabled || !!this._reconnecting;
+      el.reconnect.classList.toggle('busy', !!this._reconnecting);
 
       const volume = num(hass, ents.volume);
       for (const b of [el.volume, el.volDown, el.volUp, el.tryHorn]) b.disabled = !connected || !ents.volume;
