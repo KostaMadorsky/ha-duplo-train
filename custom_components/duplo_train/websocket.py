@@ -38,7 +38,8 @@ def _train(hass: HomeAssistant, device_id: str) -> DuploTrain | None:
     device = dr.async_get(hass).async_get(device_id)
     if device is None:
         return None
-    for entry_id in device.config_entries:
+    entry_ids = [device.config_entry_id] if getattr(device, "config_entry_id", None) else device.config_entries
+    for entry_id in entry_ids:
         entry = hass.config_entries.async_get_entry(entry_id)
         if entry and entry.domain == DOMAIN and isinstance(getattr(entry, "runtime_data", None), DuploTrain):
             return entry.runtime_data

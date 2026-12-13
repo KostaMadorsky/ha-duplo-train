@@ -11,7 +11,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
 from . import protocol as p, websocket
@@ -76,6 +76,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DuploConfigEntry) -> boo
     entry.runtime_data = train
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_keep_current_address(hass, train.key, address)
 
     entry.async_on_unload(
         bluetooth.async_register_callback(
@@ -88,6 +89,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: DuploConfigEntry) -> boo
     if info := bluetooth.async_last_service_info(hass, address, connectable=True):
         train.async_on_advertisement(info, bluetooth.BluetoothChange.ADVERTISEMENT)
     return True
+
+
+@callback
+def async_keep_current_address(hass: HomeAssistant, key: str, address: str) -> None:
+    """Keep only the train's current Bluetooth address on its device.
+
+    The train advertises a new random address at every power-on, and the
+    entities' device info adds each one, so without this the device page lists
+    every address the train ever used.
+    """
+    registry = dr.async_get(hass)
+    device = registry.async_get_device(identifiers={(DOMAIN, key)})
+    wanted = {(dr.CONNECTION_BLUETOOTH, address)}
+    if device is not None and device.connections != wanted:
+        registry.async_update_device(device.id, new_connections=wanted)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: DuploConfigEntry) -> bool:

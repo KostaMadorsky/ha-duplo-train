@@ -7,7 +7,7 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 ## How it works
 
 - **Discovery.** Home Assistant discovers a train when it's awake and advertising.
-- **Changing addresses.** A train advertises a new random Bluetooth address every time it's switched on. Discovery connects briefly and reads the train's permanent address (hub property `0x0D`). A train that's already set up then moves to its new address on its own, keeping its entities, instead of being offered again. A train added before v0.4.0 is offered once more after its next power-on: choose its existing name to link it.
+- **Changing addresses.** A train advertises a new random Bluetooth address every time it's switched on. Discovery connects briefly and reads the train's permanent address (hub property `0x0D`). A train that's already set up then moves to its new address on its own, keeping its entities, instead of being offered again. Its device keeps only the current address, so the device page doesn't collect old ones. A train added before v0.4.0 is offered once more after its next power-on: choose its existing name to link it.
 - **Connection.** While its **Home Assistant control** switch is on, the integration connects whenever the train advertises: after it's switched on or woken with the button on top. It stays connected until the train goes to sleep, then reconnects the next time it wakes.
 - **Bonding.** The hub ignores every command until the Bluetooth link is bonded. The integration calls `pair()` after each connection. ESPHome proxies support this when `bluetooth_proxy: active: true` is set. The bond is stored on the proxy, so the first connection through each proxy takes a few seconds longer.
 - **The LEGO app.** The train accepts one connection at a time. To use the app, turn **Home Assistant control** off first.
@@ -29,7 +29,7 @@ A custom integration for the Bluetooth DUPLO interactive trains (10427 Interacti
 | `binary_sensor.<train>_battery_low` | On when the hub raises its own low-voltage alert, or the battery is at 20 % or less. |
 | `sensor.<train>_voltage` | Battery voltage (diagnostic). |
 | `sensor.<train>_motor` | The motor power the hub is applying, including its own tile routines (diagnostic). |
-| `sensor.<train>_measured_speed` | The speedometer, -100 to 100 %. |
+| `sensor.<train>_measured_speed` | The speedometer, -100 to 100 %. It reports only changes, so after connecting it shows 0 once the motor reports it's stopped, and the real speed once the train moves. |
 | `binary_sensor.<train>_connectivity` | Whether Home Assistant is connected. |
 | `switch.<train>_home_assistant_control` | Off disconnects and stops reconnecting. |
 
@@ -138,4 +138,4 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD:/repo" -w /tmp --entrypoint python \
   ghcr.io/home-assistant/home-assistant:2026.12.2 /repo/tests/ha/sim_train.py
 ```
 
-The first runs the frame and parser tests. The second drives the connection logic with frames captured from a real train, inside the Home Assistant image. `tests/ha/sim_flow.py`, run the same way, checks that discovery follows a train to its new address, and `tests/ha/sim_sounds.py` checks the sound library and its websocket commands. `sim_train.py` also sends a sound to a simulated hub that answers like the real one, loses a block, and checks the image it receives.
+The first runs the frame and parser tests. The second drives the connection logic with frames captured from a real train, inside the Home Assistant image. `tests/ha/sim_flow.py`, run the same way, checks that discovery follows a train to its new address and that its device drops the old ones, and `tests/ha/sim_sounds.py` checks the sound library and its websocket commands. `sim_train.py` also sends a sound to a simulated hub that answers like the real one, loses a block, and checks the image it receives.

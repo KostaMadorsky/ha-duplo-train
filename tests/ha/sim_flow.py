@@ -16,7 +16,7 @@ sys.path.insert(0, "/repo")
 
 from bleak.backends.device import BLEDevice  # noqa: E402
 
-from homeassistant import config_entries, loader  # noqa: E402
+from homeassistant import bootstrap, config_entries, loader  # noqa: E402
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak  # noqa: E402
 from homeassistant.core import HomeAssistant  # noqa: E402
 
@@ -50,7 +50,7 @@ async def main() -> None:
     hass.config.skip_pip = True
     loader.async_setup(hass)
     hass.config_entries = config_entries.ConfigEntries(hass, {})
-    await hass.config_entries.async_initialize()
+    await bootstrap.async_load_base_functionality(hass)  # config entries and registries
 
     legacy = config_entries.ConfigEntry(
         data={"address": "72:10:20:30:56:78", "system_type": 33},
@@ -122,6 +122,19 @@ async def main() -> None:
         # 5. A train that can't be read (asleep, or connected to the LEGO app).
         result = await discover("55:00:00:00:00:01")
         assert result["type"] == "abort" and result["reason"] == "cannot_connect", result
+
+    # 6. The device keeps only the current address, dropping the ones from earlier wakes.
+    from homeassistant.helpers import device_registry as dr
+    from custom_components.duplo_train import async_keep_current_address
+
+    registry = dr.async_get(hass)
+    old = {(dr.CONNECTION_BLUETOOTH, a) for a in ("72:10:20:30:56:78", "7A:55:66:77:88:02")}
+    device = registry.async_get_or_create(
+        config_entry_id=legacy.entry_id, identifiers={(DOMAIN, legacy.unique_id)}, connections=old
+    )
+    async_keep_current_address(hass, legacy.unique_id, "62:01:02:03:04:05")
+    device = registry.async_get(device.id)
+    assert device.connections == {(dr.CONNECTION_BLUETOOTH, "62:01:02:03:04:05")}, device.connections
 
     await hass.async_stop(force=True)
     print("flow ok")

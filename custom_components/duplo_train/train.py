@@ -563,6 +563,10 @@ class DuploTrain:
             self._notify()
         elif msg.port == p.PORT_MULTI and (motor := p.motor_event(msg.raw)) is not None:
             self.motor = motor
+            # The speedometer reports only changes, so a train that hasn't moved
+            # since connecting never sends a reading. Its stopped motor says 0.
+            if motor == 0 and self.measured_speed is None:
+                self.measured_speed = 0
             self._notify()
         elif msg.port == p.PORT_MULTI and (star := p.star_tile_event(msg.raw)) is not None:
             self.star_tile = star

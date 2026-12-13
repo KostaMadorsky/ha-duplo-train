@@ -54,15 +54,16 @@
     return [...ids];
   }
 
-  // What the purple tile can play, in the order of the DUPLO app: key, name, icon (stroked, 24×24).
+  // What the purple tile can play: key, name, icon (stroked, 24×24). In the DUPLO app's order, with
+  // icons drawn after the app's; Beach is a setting the train accepts but the app doesn't offer.
   const STAR_SOUNDS = [
-    ['default', 'Default', 'M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z'],
-    ['beach', 'Beach', 'M3 12a9 9 0 0 1 18 0zM12 12v6a2 2 0 0 0 4 0'],
-    ['cafe', 'Café', 'M5 9h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M9 3.5v2.5M12 3.5v2.5'],
-    ['lullaby', 'Lullaby', 'M15 4a8 8 0 1 0 5 12A7 7 0 0 1 15 4z'],
-    ['birthday', 'Birthday', 'M4 13h16v7H4zM4 16.5c2 1.5 4-1.5 6 0s4-1.5 6 0 3 0 4-.5M12 13V9.5M12 7a1.2 1.2 0 0 0 0-3'],
-    ['weather_change', 'Weather change', 'M7 15a4 4 0 0 1 .5-8 5 5 0 0 1 9.6 1.5A3.3 3.3 0 0 1 17 15zM9 18l-1 2.5M13 18l-1 2.5M17 18l-1 2.5'],
+    ['default', 'Default', 'M19.5 11A7.5 7.5 0 1 0 17 17.3M19.5 5v6h-6'],
+    ['cafe', 'Café', 'M12 8c-1.5-1.6-5.5-1.4-6.4 2.2-.9 3.7 1.4 8.5 3.9 9.6 1 .4 1.6-.2 2.5-.2s1.5.6 2.5.2c2.5-1.1 4.8-5.9 3.9-9.6C17.5 6.6 13.5 6.4 12 8zM12 8c0-2 .6-3.4 2-4.5M12.5 6.2c1.5-1.4 3.2-1.4 4.5-.7-1.3 1.2-2.9 1.4-4.5.7z'],
+    ['lullaby', 'Lullaby', 'M13 3.5a8.5 8.5 0 1 0 7 12.5A7 7 0 0 1 13 3.5zM18 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z'],
+    ['birthday', 'Birthday', 'M8.5 2.5a4 5 0 0 1 4 5c0 2.8-1.8 5-4 5s-4-2.2-4-5a4 5 0 0 1 4-5zM15.5 5a3.5 4.5 0 0 1 3.5 4.5c0 2.5-1.6 4.5-3.5 4.5S12 12 12 9.5A3.5 4.5 0 0 1 15.5 5zM8.5 12.5c-1.2 1.6 1.2 3.4 0 5s1.2 2.5 0 4M15.5 14c-1.2 1.4 1.2 2.8 0 4.2s1.2 2 0 3.3'],
+    ['weather_change', 'Weather change', 'M7 9.5a3.2 3.2 0 0 1 .4-6.4 4.2 4.2 0 0 1 8 1.2 2.6 2.6 0 0 1 .1 5.2zM3 20h18M4.5 18v-5.5h7V18zM11.5 14.5h7V18h-7M6.5 12.5v-2h3v2M7 18.5a1.4 1.4 0 1 0 .01 0M15.5 18.5a1.4 1.4 0 1 0 .01 0'],
     ['custom_sound', 'My sound', 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4'],
+    ['beach', 'Beach', 'M12 20L4.5 11a7.5 7.5 0 0 1 15 0zM12 20V6.5M12 20l-3.5-12M12 20l3.5-12M12 20L5.5 9.5M12 20l6.5-10.5M9.5 20h5'],
   ];
   // Sending a sound to the train from Home Assistant is turned off: a failed send
   // left a train unusable until the LEGO app repaired it. See SOUND_UPLOAD_ENABLED
